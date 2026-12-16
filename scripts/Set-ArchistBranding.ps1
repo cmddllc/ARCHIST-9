@@ -35,9 +35,7 @@ try {
     New-ItemProperty -Path $oemKey -Name Model -Value 'ARCHIST-9' -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $oemKey -Name SupportProvider -Value 'ARCHIST Support' -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $oemKey -Name SupportURL -Value 'https://github.com/cmddllc/ARCHIST-9' -PropertyType String -Force | Out-Null
-    New-ItemProperty -Path $oemKey -Name Logo -Value $targetLogo -PropertyType String -Force | Out-Null
-
-    $brandKey = "Registry::HKEY_LOCAL_MACHINE\$mountName\SOFTWARE\ARCHIST"
+    $brandKey = "Registry::HKEY_LOCAL_MACHINE\$mountName\ARCHIST"
     New-Item -Path $brandKey -Force | Out-Null
     New-ItemProperty -Path $brandKey -Name Edition -Value 'ARCHIST-9' -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $brandKey -Name BrandingVersion -Value '0.1.0' -PropertyType String -Force | Out-Null
