@@ -7,9 +7,10 @@ ARCHIST-9 is a Windows 10-based customization project. It retains Microsoft's Wi
 The repository currently provides:
 - A media inspection script to list Windows editions in `install.esd` or `install.wim`.
 - A local ISO preparation script that exports a selected ESD edition (when needed) and creates a BIOS + UEFI bootable baseline ISO.
+- An original ARCHIST-9 SVG logo and an offline-image OEM branding script.
 - A GitHub Actions workflow that checks PowerShell syntax.
 
-This creates a **baseline Windows setup ISO only**. It does not yet include the ARCHIST desktop, Start menu, taskbar, bundled apps, or security UI. Those are later customization stages and must be tested separately.
+This creates a **baseline Windows setup ISO only**. It does not yet include the ARCHIST desktop, Start menu, taskbar, bundled apps, or security UI. The desktop, Start menu, taskbar, bundled apps, and security UI are still later customization stages and must be tested separately. Stage 1 branding instructions are in `branding/README.md`.
 
 ## Requirements
 
