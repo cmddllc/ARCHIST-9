@@ -28,12 +28,14 @@ $output = [System.IO.Path]::GetFullPath($OutputIso)
 $sources = Join-Path $media 'sources'
 $esd = Join-Path $sources 'install.esd'
 $wim = Join-Path $sources 'install.wim'
+$bootWim = Join-Path $sources 'boot.wim'
 $bootEtfs = Join-Path $media 'boot\etfsboot.com'
 $bootEfi = Join-Path $media 'efi\microsoft\boot\efisys.bin'
 $dism = Join-Path $env:SystemRoot 'System32\dism.exe'
 
 if (-not (Test-Path -LiteralPath $dism)) { throw "DISM not found: $dism" }
 if (-not (Test-Path -LiteralPath $sources -PathType Container)) { throw "Missing sources directory: $sources" }
+if (-not (Test-Path -LiteralPath $bootWim -PathType Leaf)) { throw "Missing Windows Setup boot image: $bootWim. Complete Windows media is required; a bootable ISO cannot be built without boot.wim." }
 if (-not (Test-Path -LiteralPath $bootEtfs -PathType Leaf)) { throw "Missing BIOS boot image: $bootEtfs" }
 if (-not (Test-Path -LiteralPath $bootEfi -PathType Leaf)) { throw "Missing UEFI boot image: $bootEfi" }
 if ((Test-Path -LiteralPath $esd) -eq (Test-Path -LiteralPath $wim)) {
