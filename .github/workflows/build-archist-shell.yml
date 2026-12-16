@@ -21,8 +21,11 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Build WPF shell
         run: dotnet build shell/Archist.Shell/Archist.Shell.csproj --configuration Release
-      - name: Upload shell build
+      - name: Publish self-contained Windows x64 shell
+        run: dotnet publish shell/Archist.Shell/Archist.Shell.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:IncludeNativeLibrariesForSelfExtract=true
+      - name: Upload self-contained shell
         uses: actions/upload-artifact@v4
         with:
-          name: ARCHIST-Shell-Preview
-          path: shell/Archist.Shell/bin/Release/net8.0-windows/
+          name: ARCHIST-Shell-Win-x64-SelfContained
+          path: shell/Archist.Shell/bin/Release/net8.0-windows/win-x64/publish/
+          if-no-files-found: error
