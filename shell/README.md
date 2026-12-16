@@ -1,30 +1,35 @@
-# ARCHIST Shell Preview 0.1.0
+# ARCHIST Shell Preview 0.2.0
 
 This is the first native WPF shell prototype for ARCHIST-9. It is a normal desktop application, not a replacement for Windows Explorer yet.
 
-## Requirements
-- Windows 10 or Windows 11 x64
-- .NET 8 SDK (Windows Desktop development workload / WPF targeting pack)
-- Visual Studio 2022 or the .NET CLI
+## Build and publish
 
-## Build
-Open PowerShell in the repository root:
+The GitHub Actions workflow builds the WPF project and publishes a self-contained Windows x64 application. The self-contained publish includes the .NET runtime needed by the app, so a separate .NET Desktop Runtime installation is not required on the target Windows installation.
+
+Workflow: [Build ARCHIST Shell](https://github.com/cmddllc/ARCHIST-9/actions/workflows/build-archist-shell.yml)
+
+After a successful run, download the `ARCHIST-Shell-Win-x64-SelfContained` artifact from that run. Extract the ZIP; the folder should contain `Archist.Shell.exe` and its supporting files.
+
+## Add to an offline Windows image
+
+1. Prepare and mount the Windows image using the existing image preparation process.
+2. Extract the self-contained artifact to a local folder.
+3. From an elevated PowerShell session on the Windows technician PC, run:
 
 ```powershell
-dotnet --info
-dotnet build .\shell\Archist.Shell\Archist.Shell.csproj -c Release
+.\scripts\Add-ArchistShellToImage.ps1 -MountPath "D:\Build\ARCHIST-9-Mount" -PublishPath "D:\Build\ARCHIST-Shell-Win-x64-SelfContained"
 ```
 
-The executable is produced under:
+Change the two paths to the actual mount and extracted artifact folders. The script copies the app to `Windows\Program Files\ARCHIST\Shell` inside the mounted image and adds a Start Menu shortcut.
 
-```text
-shell\Archist.Shell\bin\Release\net8.0-windows\Archist.Shell.exe
-```
+Then commit the mounted image with DISM and rebuild the ISO using the existing preparation/build workflow.
 
-## Run safely
-Run the EXE from the normal Windows desktop first. Explorer remains the active Windows shell, so you can close ARCHIST Shell Preview normally and recover without changing Winlogon settings.
+## Safety
+
+The integration script deliberately does **not** change Winlogon, replace Explorer, or configure automatic startup. After installing Windows from the test ISO, launch **ARCHIST Shell Preview** from the Start Menu. Explorer remains available as the recovery desktop. Do not make ARCHIST the default logon shell until the preview has been tested successfully in a virtual machine and on target hardware.
 
 ## Current features
+
 - ARCHIST light desktop preview
 - Start panel and taskbar-style bottom bar
 - Live clock
@@ -32,9 +37,10 @@ Run the EXE from the normal Windows desktop first. Explorer remains the active W
 - Fade-in on launch
 
 ## Not implemented yet
+
 - Native ARCHIST file manager, audio player, threat detector or real-time protection
 - Window manager / click-outside minimize behavior
 - Windows logon shell replacement
-- Setup branding or integration into the generated ISO
+- Full custom Windows Setup / boot branding
 
-Do not replace the Windows shell or install this into the ISO until the app has built and been tested in a VM. The current ISO remains a branded Windows baseline.
+The current ISO is still a branded Windows baseline until a published Shell artifact is added to the offline image and a new ISO is built and tested.
