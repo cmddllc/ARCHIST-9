@@ -1,0 +1,28 @@
+name: Build ARCHIST Shell
+on:
+  push:
+    paths:
+      - "shell/Archist.Shell/**"
+      - ".github/workflows/build-archist-shell.yml"
+  pull_request:
+    paths:
+      - "shell/Archist.Shell/**"
+      - ".github/workflows/build-archist-shell.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build WPF shell
+        run: dotnet build shell/Archist.Shell/Archist.Shell.csproj --configuration Release
+      - name: Upload shell build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARCHIST-Shell-Preview
+          path: shell/Archist.Shell/bin/Release/net8.0-windows/
