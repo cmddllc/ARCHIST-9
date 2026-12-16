@@ -19,16 +19,25 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     throw "Run this script from an Administrator PowerShell window."
 }
 
-if (-not (Test-Path (Join-Path $MountPath "Windows\System32"))) {
-    throw "Mounted Windows image not found at '$MountPath'. Mount install.wim there first."
-}
-if (-not (Test-Path (Join-Path $IsoRoot "sources\install.wim"))) {
-    throw "ISO staging folder is incomplete: sources\install.wim was not found under '$IsoRoot'."
+$installWim = Join-Path $IsoRoot "sources\install.wim"
+if (-not (Test-Path $installWim)) {
+    throw "ISO staging folder is incomplete: '$installWim' was not found."
 }
 
 $artifactZip = Join-Path $PSScriptRoot "ARCHIST-Shell-Win-x64-SelfContained.zip"
 if (-not (Test-Path $artifactZip)) {
-    throw "Place ARCHIST-Shell-Win-x64-SelfContained.zip beside this script."
+    throw "The Shell artifact ZIP must be beside this script."
+}
+
+New-Item -ItemType Directory -Path $MountPath -Force | Out-Null
+$mountedWindows = Join-Path $MountPath "Windows\System32"
+if (-not (Test-Path $mountedWindows)) {
+    Write-Host "Mounting Windows Pro image (WIM index 1)..."
+    & dism.exe /Mount-Image "/ImageFile:$installWim" /Index:1 "/MountDir:$MountPath"
+    Assert-LastExitCode "DISM image mount"
+}
+if (-not (Test-Path $mountedWindows)) {
+    throw "Windows image did not mount correctly at '$MountPath'."
 }
 
 $temp = Join-Path $env:TEMP ("ARCHIST-Shell-" + [guid]::NewGuid().ToString("N"))
@@ -39,7 +48,7 @@ try {
     if (-not $exe) { throw "Archist.Shell.exe is missing from the downloaded build artifact." }
     $publishPath = $exe.Directory.FullName
     if (-not (Test-Path (Join-Path $publishPath "Archist.Shell.runtimeconfig.json"))) {
-        throw "The self-contained Shell runtime configuration file is missing."
+        throw "The Shell runtime configuration file is missing."
     }
 
     $destination = Join-Path $MountPath "Program Files\ARCHIST\Shell"
@@ -80,7 +89,7 @@ try {
     Write-Host ""
     Write-Host "ARCHIST Shell ISO created: $($file.FullName)" -ForegroundColor Green
     Write-Host ("Size: {0:N2} GB" -f ($file.Length / 1GB))
-    Write-Host "Note: Explorer remains the default Windows shell; ARCHIST Shell is available from the Start Menu."
+    Write-Host "Explorer remains the default shell; ARCHIST Shell is available from the Start Menu."
 }
 finally {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
