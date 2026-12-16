@@ -19,15 +19,7 @@ public partial class MainWindow : Window
             ClockText.Text = DateTime.Now.ToString("ddd, MMM d   h:mm tt");
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)));
         };
-        MouseDown += (_, e) =>
-        {
-            if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed &&
-                e.ChangedButton == System.Windows.Input.MouseButton.Left)
-            {
-                try { DragMove(); } catch (InvalidOperationException) { }
-            }
-        };
-    }
+}
 
     private static void Launch(string file, string? args = null)
     {
