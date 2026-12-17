@@ -1,53 +1,32 @@
 # ARCHIST OS live image
 
-ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE Plasma. The project is being developed toward a Windows 10-inspired desktop while retaining a Linux base.
+ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE Plasma. The project targets a Windows 10-inspired desktop while remaining Linux-based.
 
-## Build
+## Desktop and app experience
 
-On Debian/Ubuntu, install `live-build`, `debootstrap`, `squashfs-tools`, `xorriso`, GRUB BIOS/UEFI tools, then run:
+- KDE Plasma desktop with ARCHIST branding and wallpaper.
+- ARCHIST App Store shortcut opens KDE Discover with Debian and configured Flathub sources. This is a branded entry point, not yet a custom store frontend.
+- ARCHIST Compatibility Center provides status checks and optional compatibility setup.
+- Stock Plasma panel and launcher remain in use; a fully custom ARCHIST taskbar/start menu is still under development.
 
-```sh
-cd os
-sudo lb config
-sudo lb build
-```
+## Compatibility
 
-The GitHub Actions workflow builds a hybrid BIOS/UEFI ISO and performs boot-catalog validation plus QEMU process smoke tests. A QEMU timeout test confirms only that QEMU did not exit early; it does not prove that a graphical desktop rendered. The desktop must also be tested interactively in VirtualBox or another VM.
-
-## Included in the current alpha
-
-- Debian 13 Trixie amd64 live system with KDE Plasma and SDDM.
-- ARCHIST release identity, logo, wallpaper, and first-login wallpaper setup.
-- KDE system settings, Discover with Flatpak backend, Firefox ESR, Dolphin, document and media utilities.
-- Flathub system remote configured during image build, so Discover can browse Flatpak applications.
-- Wine 64-bit baseline and DOSBox for legacy DOS software.
-- Firmware management utility and Btrfs administration tools.
-
-## Compatibility status
-
-| App type | Current status | Notes |
+| Feature | Current implementation | Limitations |
 |---|---|---|
-| Linux packages | Available | Install Debian packages with APT. |
-| Flatpak | Available | Discover Flatpak backend and Flathub remote are preconfigured; internet is required to browse/download apps. |
-| AppImage | Manual support | Downloaded AppImages may require executable permission and compatible system libraries. |
-| Windows EXE/MSI | Partial foundation | Wine 64-bit is included. 32-bit Windows apps need i386 multiarch and additional packages; not every Windows app works. |
-| Windows games | Not integrated | Proton/Steam setup is a separate milestone and compatibility varies. |
-| Android APK | Not integrated | Waydroid needs compatible kernel features, graphics and host configuration; not promised on every PC. |
-| macOS apps | Not integrated | Darling has limited compatibility; a licensed macOS VM is restricted to supported Apple hardware and Apple's terms. |
-| iOS/iPadOS apps | Not supported on ordinary PCs | These apps generally require Apple's platforms and services. |
+| Linux apps | APT and Flatpak via Discover | Internet required for downloads. |
+| AppImage | Manual execution | May need executable permission and compatible libraries. |
+| Windows 64-bit | Wine 64-bit | App-specific compatibility; not every EXE/MSI works. |
+| Windows 32-bit | i386 architecture and wine32:i386 added during image build | Still requires app-specific Wine configuration; not universal. |
+| DOS apps | DOSBox | Intended for legacy DOS software. |
+| Steam/Proton | Optional command: `sudo archist-compatibility steam` | Requires Debian contrib/non-free repositories and capable GPU; not installed by default. |
+| Android APK | Waydroid readiness check: `archist-compatibility waydroid` | Waydroid itself is not bundled; compatible kernel binder support, graphics and session setup required. |
+| ARCHIST App Store | Branded launcher for Discover | Not yet a custom store implementation. |
+| ARCHIST Start Menu/Taskbar | KDE Plasma defaults with ARCHIST branding | Fully custom shell remains in development. |
 
-## Next engineering milestones
+## Build and validation
 
-1. Finish ARCHIST-branded Plasma panel, launcher, taskbar, and system identity without breaking the working desktop.
-2. Add and test i386 multiarch plus broader Wine/Win32 support.
-3. Prototype optional Proton/Steam and Waydroid profiles with explicit hardware checks.
-4. Evaluate Darling separately and document its limitations.
-5. Build a dedicated ARCHIST settings/update/recovery experience and a proper installer.
-6. Add repeatable graphical VM tests; boot-catalog checks alone are insufficient.
+GitHub Actions creates a hybrid BIOS/UEFI ISO, validates its boot catalog and runs QEMU process smoke tests. A QEMU timeout only shows QEMU did not exit early; it does not prove the graphical desktop rendered. Test interactively in VirtualBox.
 
-## Safety and test notes
+## Hardware and safety
 
-- This is an alpha live image, not a finished production installer.
-- Test in a virtual machine before installing on physical disks.
-- Back up data before any disk installation.
-- Compatibility depends on the app, CPU architecture, GPU, drivers, kernel and licensing restrictions.
+Optional Steam/Proton and Waydroid workloads need more memory, storage and graphics capability than the base desktop. This is an alpha live image, not a production-ready release. Test in a VM before installing on physical disks and back up data before disk installation. Compatibility depends on the application, CPU, GPU, drivers, kernel and licensing.

@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+case "${1:-status}" in
+ status)
+  echo "Foreign architectures:"; dpkg --print-foreign-architectures
+  for p in wine64 wine32:i386 steam-installer waydroid; do
+   if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q ' installed'; then echo "$p: installed"; else echo "$p: not installed"; fi
+  done
+  ;;
+ steam)
+  echo "Steam is optional and requires Debian contrib/non-free repository configuration and capable graphics hardware."
+  sudo apt-get update
+  sudo apt-get install steam-installer
+  ;;
+ waydroid)
+  echo "Waydroid is not bundled. Checking binder support:"
+  if [ -d /dev/binderfs ] || grep -q binder /proc/filesystems 2>/dev/null; then echo "Binder support detected; GPU/session checks still required."; else echo "Binder support not detected; Waydroid is unlikely to work on this kernel."; fi
+  echo "Follow the official Waydroid installation instructions for your hardware."
+  ;;
+ *) echo "Usage: archist-compatibility {status|steam|waydroid}"; exit 2 ;;
+esac
