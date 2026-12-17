@@ -13,7 +13,7 @@ ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE P
 ## Boot, power and installer experience
 
 - **ARCHIST Plymouth theme:** animated spinner, ARCHIST logo and dark-blue background during boot. Plymouth's same theme is configured for shutdown and restart transitions; visibility depends on graphics/KMS support and the system shutdown path.
-- **ARCHIST Setup Wizard:** Calamares provides graphical language, keyboard, disk partitioning, user-account and install-confirmation steps. It uses Debian's maintained Calamares installer modules with ARCHIST branding. Installing to a disk is destructive when a disk is erased; review the selected target carefully.
+- **ARCHIST Setup Wizard:** Calamares provides graphical language, keyboard, disk partitioning, user-account and install-confirmation steps. It uses Debian's maintained Calamares installer modules with ARCHIST branding and a separate ARCHIST component profile. Installing to a disk is destructive when a disk is erased; review the selected target carefully.
 - Firmware/BIOS splash screens happen before Linux starts and are controlled by the computer manufacturer, not by the OS theme.
 
 ## Compatibility
