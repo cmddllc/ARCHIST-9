@@ -1,0 +1,24 @@
+# ARCHIST OS first live image — KDE Plasma desktop and daily essentials
+task-kde-desktop
+kde-standard
+sddm
+plasma-nm
+dolphin
+konsole
+kate
+ark
+okular
+gwenview
+vlc
+firefox-esr
+network-manager
+network-manager-gnome
+flatpak
+discover
+sudo
+curl
+wget
+git
+htop
+neofetch
+ufw
