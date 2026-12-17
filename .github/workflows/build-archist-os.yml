@@ -1,0 +1,51 @@
+name: Build ARCHIST OS Live ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "os/**"
+      - ".github/workflows/build-archist-os.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-live-iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Debian live-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso             grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
+
+      - name: Configure ARCHIST live image
+        working-directory: os
+        run: sudo lb config
+
+      - name: Build bootable hybrid ISO
+        working-directory: os
+        run: sudo lb build
+
+      - name: Find and rename ISO
+        run: |
+          ISO="$(find os -maxdepth 1 -type f -name '*.iso' -print -quit)"
+          test -n "$ISO"
+          cp "$ISO" ARCHIST-OS-Alpha-amd64.iso
+          sha256sum ARCHIST-OS-Alpha-amd64.iso > ARCHIST-OS-Alpha-amd64.iso.sha256
+          ls -lh ARCHIST-OS-Alpha-amd64.iso*
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARCHIST-OS-Alpha-amd64
+          path: |
+            ARCHIST-OS-Alpha-amd64.iso
+            ARCHIST-OS-Alpha-amd64.iso.sha256
+          if-no-files-found: error
+          retention-days: 14
