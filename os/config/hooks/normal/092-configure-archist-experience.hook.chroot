@@ -35,6 +35,7 @@ if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ];
         sed -i \
             -e 's/Debian GNU\/Linux/ARCHIST OS/g' \
             -e 's/Debian/ARCHIST OS/g' \
+            -e 's/^componentName:[[:space:]]*debian/componentName: archist/' \
             -e 's/debian-logo.png/archist-logo.png/g' \
             /etc/calamares/branding/archist/branding.desc
     fi
