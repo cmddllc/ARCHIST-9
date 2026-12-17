@@ -24,7 +24,12 @@ jobs:
           set -euo pipefail
           find os/config/hooks -type f -name '*.hook.chroot' -print0 | while IFS= read -r -d '' f; do sh -n "$f"; done
           find os/config/includes.chroot/usr/local/bin -type f -print0 | while IFS= read -r -d '' f; do
-            case "$f" in *.py|*/archist-welcome) python3 -m py_compile "$f" ;; *) bash -n "$f" ;; esac
+            first_line="$(head -n 1 "$f")"
+            case "$first_line" in
+              *python*) python3 -m py_compile "$f" ;;
+              *bash*|*"/sh"*) bash -n "$f" ;;
+              *) echo "Unknown script interpreter: $f ($first_line)"; exit 1 ;;
+            esac
           done
 
       - name: Build inside privileged Debian Trixie container
