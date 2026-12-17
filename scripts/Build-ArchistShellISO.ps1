@@ -8,9 +8,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 function Assert-LastExitCode([string]$Operation) {
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Operation failed with exit code $LASTEXITCODE."
-    }
+    if ($LASTEXITCODE -ne 0) { throw "$Operation failed with exit code $LASTEXITCODE." }
 }
 
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -20,14 +18,10 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 $installWim = Join-Path $IsoRoot "sources\install.wim"
-if (-not (Test-Path $installWim)) {
-    throw "ISO staging folder is incomplete: '$installWim' was not found."
-}
+if (-not (Test-Path $installWim)) { throw "ISO staging folder is incomplete: '$installWim' was not found." }
 
 $artifactZip = Join-Path $PSScriptRoot "ARCHIST-Shell-Win-x64-SelfContained.zip"
-if (-not (Test-Path $artifactZip)) {
-    throw "The Shell artifact ZIP must be beside this script."
-}
+if (-not (Test-Path $artifactZip)) { throw "The Shell artifact ZIP must be beside this script." }
 
 New-Item -ItemType Directory -Path $MountPath -Force | Out-Null
 $mountedWindows = Join-Path $MountPath "Windows\System32"
@@ -36,9 +30,7 @@ if (-not (Test-Path $mountedWindows)) {
     & dism.exe /Mount-Image "/ImageFile:$installWim" /Index:1 "/MountDir:$MountPath"
     Assert-LastExitCode "DISM image mount"
 }
-if (-not (Test-Path $mountedWindows)) {
-    throw "Windows image did not mount correctly at '$MountPath'."
-}
+if (-not (Test-Path $mountedWindows)) { throw "Windows image did not mount correctly at '$MountPath'." }
 
 $temp = Join-Path $env:TEMP ("ARCHIST-Shell-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $temp | Out-Null
@@ -55,25 +47,34 @@ try {
     New-Item -ItemType Directory -Path $destination -Force | Out-Null
     Copy-Item -Path (Join-Path $publishPath "*") -Destination $destination -Recurse -Force
 
+    $shellExe = Join-Path $destination "Archist.Shell.exe"
+    $wsh = New-Object -ComObject WScript.Shell
+
     $startMenu = Join-Path $MountPath "ProgramData\Microsoft\Windows\Start Menu\Programs\ARCHIST"
     New-Item -ItemType Directory -Path $startMenu -Force | Out-Null
-    $shortcutPath = Join-Path $startMenu "ARCHIST Shell Preview.lnk"
-    $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($shortcutPath)
-    $shortcut.TargetPath = Join-Path $destination "Archist.Shell.exe"
-    $shortcut.WorkingDirectory = $destination
-    $shortcut.Description = "ARCHIST Shell Preview"
-    $shortcut.Save()
+    $startMenuShortcut = $wsh.CreateShortcut((Join-Path $startMenu "ARCHIST Shell Preview.lnk"))
+    $startMenuShortcut.TargetPath = $shellExe
+    $startMenuShortcut.WorkingDirectory = $destination
+    $startMenuShortcut.Description = "Launch ARCHIST Shell Preview"
+    $startMenuShortcut.Save()
 
-    Write-Host "ARCHIST Shell files and Start Menu shortcut added." -ForegroundColor Green
+    # Safe first-run integration: launch after sign-in while retaining Explorer as recovery.
+    $startup = Join-Path $MountPath "ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
+    New-Item -ItemType Directory -Path $startup -Force | Out-Null
+    $startupShortcut = $wsh.CreateShortcut((Join-Path $startup "ARCHIST Shell Preview.lnk"))
+    $startupShortcut.TargetPath = $shellExe
+    $startupShortcut.WorkingDirectory = $destination
+    $startupShortcut.Description = "Start ARCHIST Shell after Windows sign-in"
+    $startupShortcut.Save()
+
+    Write-Host "ARCHIST Shell files, Start Menu shortcut, and safe sign-in startup shortcut added." -ForegroundColor Green
+    Write-Host "Explorer is intentionally retained as the recovery desktop."
     Write-Host "Committing the offline Windows image..."
     & dism.exe /Unmount-Image "/MountDir:$MountPath" /Commit
     Assert-LastExitCode "DISM image commit"
 
     $oscdimg = "C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe"
-    if (-not (Test-Path $oscdimg)) {
-        throw "oscdimg.exe not found. Install the Windows ADK Deployment Tools."
-    }
+    if (-not (Test-Path $oscdimg)) { throw "oscdimg.exe not found. Install the Windows ADK Deployment Tools." }
     $biosBoot = Join-Path $IsoRoot "boot\etfsboot.com"
     $uefiBoot = Join-Path $IsoRoot "efi\microsoft\boot\efisys.bin"
     if (-not (Test-Path $biosBoot)) { throw "BIOS boot file missing: $biosBoot" }
@@ -89,7 +90,7 @@ try {
     Write-Host ""
     Write-Host "ARCHIST Shell ISO created: $($file.FullName)" -ForegroundColor Green
     Write-Host ("Size: {0:N2} GB" -f ($file.Length / 1GB))
-    Write-Host "Explorer remains the default shell; ARCHIST Shell is available from the Start Menu."
+    Write-Host "ARCHIST Shell will launch after sign-in; Explorer remains available as recovery."
 }
 finally {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
