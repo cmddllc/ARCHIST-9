@@ -19,15 +19,16 @@ The GitHub Actions workflow builds a hybrid BIOS/UEFI ISO and performs boot-cata
 - Debian 13 Trixie amd64 live system with KDE Plasma and SDDM.
 - ARCHIST release identity, logo, wallpaper, and first-login wallpaper setup.
 - KDE system settings, Discover with Flatpak backend, Firefox ESR, Dolphin, document and media utilities.
-- Wine 64-bit and Winetricks foundations for some Windows applications; DOSBox for legacy DOS software.
+- Flathub system remote configured during image build, so Discover can browse Flatpak applications.
+- Wine 64-bit baseline and DOSBox for legacy DOS software.
 - Firmware management utility and Btrfs administration tools.
 
 ## Compatibility status
 
 | App type | Current status | Notes |
 |---|---|---|
-| Linux packages | Available | Debian APT packages. |
-| Flatpak | Available | Discover Flatpak backend included; a Flatpak remote/network is needed to install apps. |
+| Linux packages | Available | Install Debian packages with APT. |
+| Flatpak | Available | Discover Flatpak backend and Flathub remote are preconfigured; internet is required to browse/download apps. |
 | AppImage | Manual support | Downloaded AppImages may require executable permission and compatible system libraries. |
 | Windows EXE/MSI | Partial foundation | Wine 64-bit is included. 32-bit Windows apps need i386 multiarch and additional packages; not every Windows app works. |
 | Windows games | Not integrated | Proton/Steam setup is a separate milestone and compatibility varies. |
