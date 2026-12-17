@@ -29,7 +29,6 @@ ufw
 systemsettings
 plasma-discover-backend-flatpak
 wine64
-winetricks
 dosbox
 fwupd
 btrfs-progs
