@@ -25,6 +25,7 @@ git
 htop
 fastfetch
 ufw
+python3-tk
 # Compatibility and system-management foundations
 systemsettings
 plasma-discover-backend-flatpak

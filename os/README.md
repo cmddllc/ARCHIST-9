@@ -5,9 +5,10 @@ ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE P
 ## Desktop and app experience
 
 - KDE Plasma desktop with ARCHIST branding and wallpaper.
+- **ARCHIST Start Menu alpha:** a lightweight searchable application launcher with category filters and quick links to Files and Settings. It is launched from the ARCHIST Start Menu application entry; it does not yet replace Plasma's panel launcher.
 - ARCHIST App Store shortcut opens KDE Discover with Debian and configured Flathub sources. This is a branded entry point, not yet a custom store frontend.
 - ARCHIST Compatibility Center provides status checks and optional compatibility setup.
-- Stock Plasma panel and launcher remain in use; a fully custom ARCHIST taskbar/start menu is still under development.
+- Stock Plasma panel remains in use; a fully custom ARCHIST taskbar/system tray is still under development.
 
 ## Compatibility
 
@@ -21,7 +22,8 @@ ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE P
 | Steam/Proton | Optional command: `sudo archist-compatibility steam` | Requires Debian contrib/non-free repositories and capable GPU; not installed by default. |
 | Android APK | Waydroid readiness check: `archist-compatibility waydroid` | Waydroid itself is not bundled; compatible kernel binder support, graphics and session setup required. |
 | ARCHIST App Store | Branded launcher for Discover | Not yet a custom store implementation. |
-| ARCHIST Start Menu/Taskbar | KDE Plasma defaults with ARCHIST branding | Fully custom shell remains in development. |
+| ARCHIST Start Menu | Custom Python/Tk application launcher alpha | Needs graphical testing and integration into the Plasma panel. |
+| ARCHIST Taskbar/System Tray | KDE Plasma defaults with ARCHIST branding | Fully custom shell remains in development. |
 
 ## Build and validation
 
