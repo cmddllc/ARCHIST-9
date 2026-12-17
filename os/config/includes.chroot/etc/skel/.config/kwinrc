@@ -1,0 +1,7 @@
+[Compositing]
+Backend=OpenGL
+Enabled=true
+GLCore=true
+
+[Windows]
+BorderlessMaximizedWindows=true
