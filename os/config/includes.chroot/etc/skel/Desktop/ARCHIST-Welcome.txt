@@ -1,7 +1,9 @@
 Welcome to ARCHIST OS Alpha
 
-ARCHIST is an open-source desktop OS based on Debian GNU/Linux and KDE Plasma.
+ARCHIST is an open-source desktop operating system based on Debian GNU/Linux and KDE Plasma.
 
-Native Linux applications are the primary supported app format. Compatibility layers for Windows and Android are planned and will have application and hardware limitations.
+Native Linux applications are the primary supported app format. Windows applications use Wine compatibility, and Android apps require an optional Waydroid setup with compatible kernel and graphics support.
 
-This is an early test build. Back up important data before installing it on real hardware.
+Open "Welcome to ARCHIST" for the first-run guide, "ARCHIST App Store" to browse software, and "ARCHIST Compatibility Center" for runtime status.
+
+This is an early test build. Test in a virtual machine and back up important data before installing on real disks.

@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+echo "=== ARCHIST OS ==="
+cat /etc/archist-release
+echo
+echo "Kernel: $(uname -r)"
+echo "Architecture: $(dpkg --print-architecture)"
+echo "Desktop: ${XDG_CURRENT_DESKTOP:-unknown}"
+echo "Session: ${XDG_SESSION_TYPE:-unknown}"
+echo "Memory:"
+free -h
+echo
+echo "Disk:"
+df -h / 
+echo
+echo "Compatibility:"
+/usr/local/bin/archist-compatibility status

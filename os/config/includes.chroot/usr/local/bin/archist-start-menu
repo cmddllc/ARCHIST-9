@@ -169,8 +169,8 @@ class StartMenu:
 
     def power_menu(self):
         menu = tk.Menu(self.root, tearoff=0, bg=PANEL, fg=FG)
-        menu.add_command(label="Lock Screen", command=lambda: self.open_cmd("loginctl"))
-        menu.add_command(label="Log Out", command=lambda: subprocess.Popen(["qdbus", "org.kde.Shutdown", "/Shutdown", "logout"]))
+        menu.add_command(label="Lock Screen", command=lambda: subprocess.Popen(["loginctl", "lock-session"]))
+        menu.add_command(label="Log Out", command=lambda: subprocess.Popen(["qdbus6", "org.kde.ksmserver", "/KSMServer", "logout", "0", "0", "0"]))
         menu.add_command(label="Restart", command=lambda: subprocess.Popen(["systemctl", "reboot"]))
         menu.add_command(label="Shut Down", command=lambda: subprocess.Popen(["systemctl", "poweroff"]))
         menu.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())

@@ -6,3 +6,4 @@ Exec=plasma-discover
 Icon=plasmadiscover
 Terminal=false
 Categories=System;PackageManager;
+Keywords=Apps;Software;Discover;Flatpak;

@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+"""Small first-run information window for ARCHIST alpha."""
+import subprocess
+import tkinter as tk
+from tkinter import messagebox
+
+BG, FG, MUTED, BLUE = "#101827", "#f4f7fb", "#a8b6c9", "#2785e8"
+
+class Welcome:
+    def __init__(self, root):
+        self.root = root
+        root.title("Welcome to ARCHIST OS")
+        root.geometry("650x510")
+        root.minsize(560, 440)
+        root.configure(bg=BG)
+        tk.Label(root, text="ARCHIST", bg=BG, fg=FG,
+                 font=("Noto Sans", 28, "bold")).pack(anchor="w", padx=28, pady=(24, 0))
+        tk.Label(root, text="A familiar desktop. An open Linux foundation.",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 11)).pack(anchor="w", padx=30, pady=(2, 18))
+        panel = tk.Frame(root, bg="#1b2738", padx=20, pady=18)
+        panel.pack(fill="both", expand=True, padx=24, pady=8)
+        paragraphs = [
+            ("Welcome", "ARCHIST is an early Debian + KDE Plasma desktop project. Linux applications are the primary native experience."),
+            ("Windows apps", "Wine is included for compatibility. Not every EXE or MSI works, and some apps need extra configuration."),
+            ("Android apps", "Waydroid is optional and depends on kernel binder support, graphics drivers and your desktop session."),
+            ("Gaming", "Steam/Proton is optional. A capable GPU and additional RAM are recommended."),
+            ("Before installing", "This is alpha software. Test in VirtualBox first. Disk partitioning can erase data; back up important files."),
+        ]
+        for title, body in paragraphs:
+            tk.Label(panel, text=title, bg="#1b2738", fg=FG,
+                     font=("Noto Sans", 11, "bold")).pack(anchor="w", pady=(5, 1))
+            tk.Label(panel, text=body, bg="#1b2738", fg=MUTED,
+                     font=("Noto Sans", 9), wraplength=540, justify="left").pack(anchor="w")
+        buttons = tk.Frame(root, bg=BG)
+        buttons.pack(fill="x", padx=24, pady=18)
+        tk.Button(buttons, text="Open Settings", command=lambda: self.launch("systemsettings"),
+                  bg="#26364c", fg=FG, relief="flat", padx=14, pady=9).pack(side="left", padx=(0, 8))
+        tk.Button(buttons, text="Open App Store", command=lambda: self.launch("plasma-discover"),
+                  bg="#26364c", fg=FG, relief="flat", padx=14, pady=9).pack(side="left")
+        tk.Button(buttons, text="Get Started", command=root.destroy,
+                  bg=BLUE, fg="white", relief="flat", padx=18, pady=9).pack(side="right")
+
+    def launch(self, command):
+        try:
+            subprocess.Popen([command], start_new_session=True)
+        except OSError as exc:
+            messagebox.showerror("ARCHIST", str(exc))
+
+if __name__ == "__main__":
+    app = tk.Tk()
+    Welcome(app)
+    app.mainloop()

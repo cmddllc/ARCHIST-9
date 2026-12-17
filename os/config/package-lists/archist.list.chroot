@@ -1,10 +1,11 @@
-# ARCHIST OS first live image — KDE Plasma desktop and daily essentials
+# ARCHIST OS alpha — KDE Plasma desktop and daily essentials
 task-kde-desktop
 kde-standard
 sddm
 breeze-gtk-theme
 fonts-noto-core
 fonts-noto-color-emoji
+fonts-liberation
 plasma-nm
 dolphin
 konsole
@@ -25,15 +26,24 @@ git
 htop
 fastfetch
 ufw
+python3
 python3-tk
-# Compatibility and system-management foundations
+python3-gi
+zenity
+unzip
+p7zip-full
+# KDE tools
 systemsettings
 plasma-discover-backend-flatpak
+plasma-systemmonitor
+partitionmanager
+kcalc
+# Compatibility and maintenance foundations
 wine64
 dosbox
 fwupd
 btrfs-progs
-# ARCHIST boot experience and graphical installer
+# Boot experience and graphical installer
 plymouth
 plymouth-themes
 librsvg2-bin

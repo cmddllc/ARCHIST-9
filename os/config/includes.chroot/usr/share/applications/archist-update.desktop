@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Update Manager
+Comment=Install available system updates
+Exec=konsole -e /usr/local/bin/archist-update
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;

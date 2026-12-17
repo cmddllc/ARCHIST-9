@@ -1,21 +1,34 @@
 #!/bin/bash
 set -euo pipefail
+
+has_package() {
+  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q ' installed'
+}
+
 case "${1:-status}" in
  status)
-  echo "Foreign architectures:"; dpkg --print-foreign-architectures
-  for p in wine64 wine32:i386 steam-installer waydroid; do
-   if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q ' installed'; then echo "$p: installed"; else echo "$p: not installed"; fi
+  echo "=== ARCHIST Compatibility Status ==="
+  printf "Foreign architectures: "
+  dpkg --print-foreign-architectures | paste -sd ',' - || true
+  for p in wine64 wine32:i386 dosbox steam-installer waydroid; do
+    if has_package "$p"; then echo "$p: installed"; else echo "$p: not installed"; fi
   done
+  echo "Linux apps: use Discover / APT / Flatpak."
+  echo "Windows apps: Wine compatibility varies by application."
+  echo "Android apps: Waydroid requires supported binder, graphics and session setup."
   ;;
  steam)
-  echo "Steam is optional and requires Debian contrib/non-free repository configuration and capable graphics hardware."
-  sudo apt-get update
-  sudo apt-get install steam-installer
+  exec /usr/local/bin/archist-setup-steam
   ;;
  waydroid)
-  echo "Waydroid is not bundled. Checking binder support:"
-  if [ -d /dev/binderfs ] || grep -q binder /proc/filesystems 2>/dev/null; then echo "Binder support detected; GPU/session checks still required."; else echo "Binder support not detected; Waydroid is unlikely to work on this kernel."; fi
-  echo "Follow the official Waydroid installation instructions for your hardware."
+  exec /usr/local/bin/archist-setup-android
   ;;
- *) echo "Usage: archist-compatibility {status|steam|waydroid}"; exit 2 ;;
+ apk)
+  shift
+  exec /usr/local/bin/archist-install-apk "$@"
+  ;;
+ *)
+  echo "Usage: archist-compatibility {status|steam|waydroid|apk FILE.apk}" >&2
+  exit 2
+  ;;
 esac

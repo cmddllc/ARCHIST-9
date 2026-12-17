@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to ARCHIST
+GenericName=First Run Guide
+Comment=Learn about ARCHIST OS and get started
+Exec=/usr/local/bin/archist-welcome
+Icon=archist-logo
+Terminal=false
+Categories=System;

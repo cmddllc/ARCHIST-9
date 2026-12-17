@@ -1,40 +1,32 @@
 # ARCHIST OS live image
 
-ARCHIST OS is an amd64 Linux distribution built on Debian 13 (Trixie) with KDE Plasma. The project targets a Windows 10-inspired desktop while remaining Linux-based.
+ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Plasma. It targets a familiar Windows 10-inspired desktop while remaining Linux-based.
 
-## Desktop and app experience
+## Implemented in this alpha
 
-- KDE Plasma desktop with ARCHIST branding and wallpaper.
-- **ARCHIST Start Menu alpha:** a lightweight searchable application launcher with category filters and quick links to Files and Settings. It is launched from the ARCHIST Start Menu application entry; it does not yet replace Plasma's panel launcher.
-- ARCHIST App Store shortcut opens KDE Discover with Debian and configured Flathub sources. This is a branded entry point, not yet a custom store frontend.
-- ARCHIST Compatibility Center provides status checks and optional compatibility setup.
-- Stock Plasma panel remains in use; a fully custom ARCHIST taskbar/system tray is still under development.
+- KDE Plasma desktop, SDDM, NetworkManager, common daily applications and ARCHIST wallpaper/branding.
+- ARCHIST Start Menu alpha: searchable application launcher with categories and quick links. It remains a standalone launcher and is not yet integrated as the default Plasma panel launcher.
+- ARCHIST Welcome first-run guide, System Information, Update Manager and Compatibility Center utilities.
+- ARCHIST App Store entry point opens KDE Discover with Debian and configured Flathub sources; it is not yet a separate custom store frontend.
+- Wine64 and wine32:i386 runtime foundations, DOSBox, and helpers for Steam/Proton and Waydroid/APK setup.
+- Plymouth ARCHIST theme configured for boot and shutdown/restart transitions.
+- Calamares package and branding overlay using Debian's installer modules.
 
-## Boot, power and installer experience
+## Still incomplete / experimental
 
-- **ARCHIST Plymouth theme:** animated spinner, ARCHIST logo and dark-blue background during boot. Plymouth's same theme is configured for shutdown and restart transitions; visibility depends on graphics/KMS support and the system shutdown path.
-- **ARCHIST Setup Wizard:** Calamares provides graphical language, keyboard, disk partitioning, user-account and install-confirmation steps. It uses Debian's maintained Calamares installer modules with ARCHIST branding and a separate ARCHIST component profile. Installing to a disk is destructive when a disk is erased; review the selected target carefully.
-- Firmware/BIOS splash screens happen before Linux starts and are controlled by the computer manufacturer, not by the OS theme.
-
-## Compatibility
-
-| Feature | Current implementation | Limitations |
-|---|---|---|
-| Linux apps | APT and Flatpak via Discover | Internet required for downloads. |
-| AppImage | Manual execution | May need executable permission and compatible libraries. |
-| Windows 64-bit | Wine 64-bit | App-specific compatibility; not every EXE/MSI works. |
-| Windows 32-bit | i386 architecture and wine32:i386 added during image build | Still requires app-specific Wine configuration; not universal. |
-| DOS apps | DOSBox | Intended for legacy DOS software. |
-| Steam/Proton | Optional command: `sudo archist-compatibility steam` | Requires Debian contrib/non-free repositories and capable GPU; not installed by default. |
-| Android APK | Waydroid readiness check: `archist-compatibility waydroid` | Waydroid itself is not bundled; compatible kernel binder support, graphics and session setup required. |
-| ARCHIST App Store | Branded launcher for Discover | Not yet a custom store implementation. |
-| ARCHIST Start Menu | Custom Python/Tk application launcher alpha | Needs graphical testing and integration into the Plasma panel. |
-| ARCHIST Taskbar/System Tray | KDE Plasma defaults with ARCHIST branding | Fully custom shell remains in development. |
+- The stock KDE Plasma panel/taskbar remains; a fully custom ARCHIST taskbar, tray, notification center, quick settings and Start-menu panel integration are not complete.
+- Boot animation, shutdown animation, installer flow and disk installation require interactive VM testing. Firmware/BIOS splash screens are manufacturer-controlled and cannot be changed by the OS.
+- Steam/Proton is optional and requires Debian contrib/non-free repositories and capable graphics hardware.
+- Waydroid is not bundled by default. The helper checks binder support and explains setup; Android app support depends on kernel, GPU and session compatibility.
+- Darling/macOS app compatibility is not included in this image and remains research-only. iOS apps are not generally supported on ordinary PCs.
+- A custom App Store, atomic updates/rollback, recovery environment, full driver manager and broad hardware certification remain future work.
 
 ## Build and validation
 
-GitHub Actions creates a hybrid BIOS/UEFI ISO, validates its boot catalog and runs QEMU process smoke tests. A QEMU timeout only shows QEMU did not exit early; it does not prove the graphical desktop or Plymouth animation rendered. Test interactively in VirtualBox.
+GitHub Actions builds a hybrid BIOS/UEFI ISO, validates the boot catalog, and runs QEMU process smoke tests. Those tests do not prove graphical rendering, animation playback or a complete Calamares installation. Test interactively in VirtualBox before installing to physical hardware.
 
 ## Hardware and safety
 
-Optional Steam/Proton and Waydroid workloads need more memory, storage and graphics capability than the base desktop. This is an alpha live image, not a production-ready release. Test in a VM before installing on physical disks and back up data before disk installation. Compatibility depends on the application, CPU, GPU, drivers, kernel and licensing.
+4 GB RAM is a constrained minimum for the KDE desktop. For VirtualBox, start with 2 CPU cores, 2–3 GB RAM, 30 GB disk, VMSVGA, 128 MB video memory and 3D acceleration off if rendering is unstable. Wine, Steam and Android workloads need more resources.
+
+This is alpha software. Calamares partitioning can erase data; back up files and verify the target disk before confirming installation.

@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+echo "=== ARCHIST Android / Waydroid setup ==="
+if ! grep -qw binder /proc/filesystems && [ ! -d /dev/binderfs ]; then
+  echo "Binder support was not detected in the running kernel."
+  echo "Waydroid cannot be set up on this session until binder support is available."
+  exit 1
+fi
+if ! command -v waydroid >/dev/null 2>&1; then
+  echo "Waydroid is not bundled in this ARCHIST ISO."
+  echo "Install it using the official Waydroid instructions for your Debian release, then run this helper again."
+  echo "Official guide: https://docs.waydro.id/"
+  exit 2
+fi
+sudo waydroid init
+echo "Waydroid initialized. Start the container/session using the official instructions for your desktop session."

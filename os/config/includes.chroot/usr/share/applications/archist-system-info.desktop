@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST System Information
+Comment=View ARCHIST system and compatibility status
+Exec=konsole -e /usr/local/bin/archist-system-info
+Icon=computer
+Terminal=false
+Categories=System;Settings;
