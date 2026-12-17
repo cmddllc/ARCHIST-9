@@ -1,0 +1,15 @@
+[General]
+Name=ARCHIST OS
+ColorScheme=BreezeLight
+
+[Icons]
+Theme=breeze
+
+[KDE]
+widgetStyle=Breeze
+
+[WM]
+activeBackground=49,130,206
+activeForeground=255,255,255
+inactiveBackground=239,242,246
+inactiveForeground=35,45,60
