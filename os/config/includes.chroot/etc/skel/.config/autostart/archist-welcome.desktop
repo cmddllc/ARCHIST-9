@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST First Run Welcome
+Comment=Show the ARCHIST getting started guide once
+Exec=/usr/local/bin/archist-first-run
+OnlyShowIn=KDE;
+X-KDE-autostart-after=panel
+NoDisplay=true
+Terminal=false

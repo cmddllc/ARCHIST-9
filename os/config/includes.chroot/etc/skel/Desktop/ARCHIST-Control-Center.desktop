@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Control Center
+Comment=System settings and maintenance
+Exec=/usr/local/bin/archist-control-center
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
