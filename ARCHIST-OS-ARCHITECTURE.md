@@ -4,6 +4,8 @@
 
 ARCHIST OS is an open-source, Linux-kernel-based desktop operating system with a familiar Windows 10-style interface. It is a new OS project, not a Windows respin and not a Windows NT-kernel product.
 
+**Initial base:** Debian 13.8 “Trixie” stable, x86_64 (amd64), using KDE Plasma. Pin package sources and build inputs for repeatable ISO creation. Debian is the upstream base; ARCHIST branding, configuration, applications and release engineering are maintained in this repository.
+
 The first supported hardware target is x86_64 UEFI PCs. ARM64 can be considered after the first stable release.
 
 ## Desktop experience
@@ -14,13 +16,13 @@ The desktop should feel familiar and polished:
 - Light theme by default, optional dark theme, subtle transitions and keyboard shortcuts.
 - Recovery mode and a safe fallback desktop so a shell crash cannot leave the user with a black screen.
 
-Use a maintained open desktop foundation (KDE Plasma) for the first releases, then progressively add ARCHIST branding and custom shell components. Do not replace the login/session manager or core desktop until recovery and upgrade paths are tested.
+Use KDE Plasma as the maintained desktop foundation for the first releases, then progressively add ARCHIST branding and custom shell components. Do not replace the login/session manager or core desktop until recovery and upgrade paths are tested.
 
 ## App compatibility strategy
 
 | App family | Planned technology | Support expectation |
 |---|---|---|
-| Linux apps | Native packages, Flatpak, AppImage | Primary / native |
+| Linux apps | Debian packages, Flatpak, AppImage | Primary / native |
 | Windows EXE, MSI, Win32 | Wine; Proton for supported games | Compatibility layer; not every app works |
 | Android APK | Waydroid on supported Linux kernels and graphics stacks | Android container; hardware and app limitations apply |
 | macOS apps | Darling where compatible; otherwise a legally licensed macOS virtual machine on supported Apple hardware | Experimental / limited |
@@ -31,7 +33,7 @@ Apple platforms have signing, hardware, virtualization and licensing restriction
 ## System architecture
 
 1. **Kernel and drivers:** Linux kernel, standard upstream drivers and firmware with clear license notices.
-2. **Base system:** reproducible, signed, updateable Linux distribution image; prefer a stable upstream base.
+2. **Base system:** Debian 13.8 stable, reproducible package selection, signed repositories and updateable system.
 3. **Display/session:** Wayland-first with a tested fallback path.
 4. **Desktop:** KDE Plasma foundation, ARCHIST theme, launcher, panel and system settings integration.
 5. **Compatibility services:** isolated Wine/Proton prefixes, Waydroid container, optional Darling experiments.
@@ -42,7 +44,7 @@ Apple platforms have signing, hardware, virtualization and licensing restriction
 ## Milestones
 
 ### M0 — Architecture and bootable base
-- Select and pin the Linux distribution base.
+- Pin Debian 13.8 amd64 package sources and build configuration.
 - Produce a reproducible x86_64 live ISO.
 - Boot in VirtualBox and on physical UEFI hardware.
 - Verify networking, storage, audio, graphics and recovery.
@@ -74,4 +76,4 @@ Apple platforms have signing, hardware, virtualization and licensing restriction
 
 ## First implementation decision
 
-The project should stop modifying Windows 10 WIM/ESD images as its OS foundation. Those experiments may remain archived as a separate Windows-shell prototype, but the new ARCHIST OS release pipeline must build from the selected open-source Linux base.
+The project should stop modifying Windows 10 WIM/ESD images as its OS foundation. Those experiments may remain archived as a separate Windows-shell prototype, but the new ARCHIST OS release pipeline must build from Debian 13.8 and KDE Plasma.
