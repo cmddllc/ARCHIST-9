@@ -25,3 +25,11 @@ git
 htop
 fastfetch
 ufw
+# Compatibility and system-management foundations
+systemsettings
+plasma-discover-backend-flatpak
+wine64
+winetricks
+dosbox
+fwupd
+btrfs-progs
