@@ -61,16 +61,8 @@ jobs:
             echo "BIOS QEMU exited unexpectedly: $BIOS_RC"
             exit 1
           fi
-          echo "Available OVMF firmware files:"
-          find -L /usr/share/OVMF -maxdepth 2 -type f -name 'OVMF_CODE*.fd' -print
-          OVMF_CODE="$(find -L /usr/share/OVMF -maxdepth 2 -type f \\
-            \( -name 'OVMF_CODE_4M.fd' -o -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.ms.fd' \) \\
-            -print | head -n 1)"
-          if [ -z "$OVMF_CODE" ]; then
-            echo "No usable OVMF_CODE firmware image found."
-            find /usr/share -iname '*ovmf*' -o -iname '*edk2*' | head -n 100
-            exit 1
-          fi
+          OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.fd"
+          test -r "$OVMF_CODE"
           echo "Using UEFI firmware: $OVMF_CODE"
           set +e
           timeout 75s qemu-system-x86_64 -machine q35 -m 4096 -smp 2 \
