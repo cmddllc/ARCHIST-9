@@ -2,6 +2,9 @@
 task-kde-desktop
 kde-standard
 sddm
+breeze-gtk-theme
+fonts-noto-core
+fonts-noto-color-emoji
 plasma-nm
 dolphin
 konsole
