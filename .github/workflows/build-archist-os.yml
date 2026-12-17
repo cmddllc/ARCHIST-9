@@ -14,27 +14,24 @@ permissions:
 jobs:
   build-live-iso:
     runs-on: ubuntu-24.04
-    container:
-      image: debian:trixie
     timeout-minutes: 180
     steps:
-      - name: Install Debian live-build tools
-        run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            git ca-certificates live-build debootstrap squashfs-tools xorriso \
-            grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
-
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure ARCHIST live image
-        working-directory: os
-        run: lb config
-
-      - name: Build bootable hybrid ISO
-        working-directory: os
-        run: lb build
+      - name: Build inside privileged Debian Trixie container
+        run: |
+          docker run --privileged --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/os \
+            debian:trixie bash -euxo pipefail -c '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y \
+                live-build debootstrap squashfs-tools xorriso \
+                grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
+              lb config
+              lb build
+            '
 
       - name: Find and rename ISO
         run: |
