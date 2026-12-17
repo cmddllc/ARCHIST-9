@@ -33,6 +33,8 @@ zenity
 unzip
 p7zip-full
 # KDE tools
+plasma-widgets-addons
+breeze-icon-theme
 systemsettings
 plasma-discover-backend-flatpak
 plasma-systemmonitor

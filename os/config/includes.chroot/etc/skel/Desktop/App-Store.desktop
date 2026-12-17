@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Comment=Install and manage applications
+Exec=plasma-discover
+Icon=plasma-discover
+Terminal=false
+Categories=System;PackageManager;

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Prepare the Windows-inspired ARCHIST desktop defaults for newly created users.
+set -eu
+DESKTOP_DIR="/etc/skel/Desktop"
+if [ -d "$DESKTOP_DIR" ]; then
+    find "$DESKTOP_DIR" -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 {} \;
+fi
+# Keep the application launcher and desktop shortcuts discoverable.
+update-desktop-database /usr/share/applications 2>/dev/null || true

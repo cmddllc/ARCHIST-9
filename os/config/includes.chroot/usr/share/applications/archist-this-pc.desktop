@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=This PC
+Comment=Browse disks, devices and mounted volumes
+Exec=dolphin computer:/
+Icon=computer
+Terminal=false
+Categories=System;FileManager;
