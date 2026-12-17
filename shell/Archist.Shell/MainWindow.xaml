@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ARCHIST" Width="1100" Height="680" MinWidth="760" MinHeight="480"
         WindowStartupLocation="CenterScreen" Background="#EAF0F8"
-        WindowStyle="None" AllowsTransparency="True" Opacity="0.0">
+        WindowStyle="SingleBorderWindow" AllowsTransparency="False" Opacity="1.0">
   <Window.Resources>
     <Style TargetType="Button" x:Key="TileButton">
       <Setter Property="Background" Value="#FFFFFFFF"/>
@@ -38,7 +38,7 @@
           <Border Background="#F8FFFFFF" CornerRadius="14" Padding="18" Margin="6,24,6,0" MaxWidth="650" HorizontalAlignment="Left">
             <StackPanel>
               <TextBlock Text="Welcome to ARCHIST Shell Preview" FontSize="18" FontWeight="SemiBold" Foreground="#182235"/>
-              <TextBlock Text="This is the first testable desktop shell. It runs as a normal app; Windows Explorer remains the recovery desktop until the shell is fully tested." TextWrapping="Wrap" Foreground="#65748B" Margin="0,8,0,0"/>
+              <TextBlock Text="This is the first testable desktop shell. Windows Explorer remains available as the recovery desktop while ARCHIST is tested." TextWrapping="Wrap" Foreground="#65748B" Margin="0,8,0,0"/>
             </StackPanel>
           </Border>
         </StackPanel>
