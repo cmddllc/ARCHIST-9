@@ -12,7 +12,7 @@ gwenview
 vlc
 firefox-esr
 network-manager
-network-manager-gnome
+network-manager-applet
 flatpak
 discover
 sudo
@@ -20,5 +20,5 @@ curl
 wget
 git
 htop
-neofetch
+fastfetch
 ufw
