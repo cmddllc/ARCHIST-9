@@ -14,23 +14,27 @@ permissions:
 jobs:
   build-live-iso:
     runs-on: ubuntu-24.04
+    container:
+      image: debian:trixie
     timeout-minutes: 180
     steps:
+      - name: Install Debian live-build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            git ca-certificates live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Debian live-build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso             grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
-
       - name: Configure ARCHIST live image
         working-directory: os
-        run: sudo lb config
+        run: lb config
 
       - name: Build bootable hybrid ISO
         working-directory: os
-        run: sudo lb build
+        run: lb build
 
       - name: Find and rename ISO
         run: |
