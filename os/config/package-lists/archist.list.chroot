@@ -33,3 +33,9 @@ wine64
 dosbox
 fwupd
 btrfs-progs
+# ARCHIST boot experience and graphical installer
+plymouth
+plymouth-themes
+librsvg2-bin
+calamares
+calamares-settings-debian

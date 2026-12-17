@@ -1,0 +1,58 @@
+#!/bin/sh
+# Configure the ARCHIST Plymouth splash and brand the Calamares installer.
+set -eu
+
+PLYMOUTH_THEME_DIR="/usr/share/plymouth/themes/archist"
+mkdir -p "$PLYMOUTH_THEME_DIR"
+
+if [ -d /usr/share/plymouth/themes/spinner ]; then
+    cp -a /usr/share/plymouth/themes/spinner/. "$PLYMOUTH_THEME_DIR/"
+else
+    echo "Plymouth spinner assets are missing; cannot build ARCHIST animation." >&2
+    exit 1
+fi
+
+rsvg-convert -w 192 -h 192 \
+    -o "$PLYMOUTH_THEME_DIR/watermark.png" \
+    /usr/share/pixmaps/archist-logo.svg
+
+# The two-step Plymouth plugin uses the copied throbber frames for animation.
+cat > /etc/plymouth/plymouthd.conf <<'EOF'
+[Daemon]
+Theme=archist
+ShowDelay=0
+EOF
+
+# Keep Debian's tested Calamares partitioning and install modules, but give
+# the installer its own ARCHIST branding directory and artwork.
+if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ]; then
+    mkdir -p /etc/calamares/branding
+    cp -a /etc/calamares/branding/debian /etc/calamares/branding/archist
+    if grep -q '^branding: debian$' /etc/calamares/settings.conf; then
+        sed -i 's/^branding: debian$/branding: archist/' /etc/calamares/settings.conf
+    fi
+    if [ -f /etc/calamares/branding/archist/branding.desc ]; then
+        sed -i \
+            -e 's/Debian GNU\/Linux/ARCHIST OS/g' \
+            -e 's/Debian/ARCHIST OS/g' \
+            -e 's/debian-logo.png/archist-logo.png/g' \
+            /etc/calamares/branding/archist/branding.desc
+    fi
+    cp /usr/share/pixmaps/archist-logo.svg \
+        /etc/calamares/branding/archist/archist-logo.svg
+    rsvg-convert -w 256 -h 256 \
+        -o /etc/calamares/branding/archist/archist-logo.png \
+        /usr/share/pixmaps/archist-logo.svg
+    # Avoid presenting a second, Debian-branded installer shortcut.
+    if [ -f /usr/share/applications/calamares-install-debian.desktop ]; then
+        sed -i \
+            -e 's/Name=Install Debian GNU\/Linux/Name=Install ARCHIST OS/' \
+            -e 's/Name=Install Debian/Name=Install ARCHIST OS/' \
+            -e 's/Comment=.*$/Comment=Install ARCHIST OS on this computer/' \
+            -e 's|Icon=.*|Icon=/usr/share/pixmaps/archist-logo.svg|' \
+            /usr/share/applications/calamares-install-debian.desktop
+    fi
+    rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop
+fi
+
+chmod 0644 "$PLYMOUTH_THEME_DIR/archist.plymouth"
