@@ -1,62 +1,172 @@
 #!/usr/bin/python3
-"""ARCHIST Store: a small, transparent APT/Flatpak frontend."""
+"""ARCHIST Store — curated APT and Flathub application installer."""
+import shutil
+import subprocess
+import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
-import shutil, subprocess, threading
+from tkinter import messagebox, ttk
 
 CATALOG = [
- ("Firefox ESR","firefox-esr","org.mozilla.firefox","Internet"),
- ("VLC Media Player","vlc","org.videolan.VLC","Multimedia"),
- ("GIMP Image Editor","gimp","org.gimp.GIMP","Graphics"),
- ("Krita Digital Painting","krita","org.kde.krita","Graphics"),
- ("Blender 3D","blender","org.blender.Blender","Graphics"),
- ("LibreOffice","libreoffice","org.libreoffice.LibreOffice","Office"),
- ("Audacity","audacity","org.audacityteam.Audacity","Multimedia"),
- ("OBS Studio","obs-studio","com.obsproject.Studio","Multimedia"),
- ("Inkscape","inkscape","org.inkscape.Inkscape","Graphics"),
- ("Steam","steam-installer","com.valvesoftware.Steam","Gaming"),
- ("Kdenlive","kdenlive","org.kde.kdenlive","Multimedia"),
- ("KeePassXC","keepassxc","org.keepassxc.KeePassXC","Security"),
+    ("Firefox ESR", "Internet", "firefox-esr", "org.mozilla.firefox"),
+    ("VLC Media Player", "Multimedia", "vlc", "org.videolan.VLC"),
+    ("GIMP Image Editor", "Graphics", "gimp", "org.gimp.GIMP"),
+    ("Krita", "Graphics", "krita", "org.kde.krita"),
+    ("Blender", "Graphics", "blender", "org.blender.Blender"),
+    ("LibreOffice", "Office", "libreoffice", "org.libreoffice.LibreOffice"),
+    ("Audacity", "Multimedia", "audacity", "org.audacityteam.Audacity"),
+    ("OBS Studio", "Multimedia", "obs-studio", "com.obsproject.Studio"),
+    ("Inkscape", "Graphics", "inkscape", "org.inkscape.Inkscape"),
+    ("Steam", "Gaming", "steam-installer", "com.valvesoftware.Steam"),
+    ("Kdenlive", "Multimedia", "kdenlive", "org.kde.kdenlive"),
+    ("KeePassXC", "Security", "keepassxc", "org.keepassxc.KeePassXC"),
+    ("Thunderbird", "Internet", "thunderbird", "org.mozilla.Thunderbird"),
+    ("KCalc", "Utilities", "kcalc", "org.kde.kcalc"),
 ]
+
+BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
+FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
+
+
 class Store:
- def __init__(self, root):
-  self.root=root; root.title("ARCHIST Store"); root.geometry("900x620"); root.minsize(720,480); root.configure(bg="#111827")
-  style=ttk.Style(); style.theme_use("clam"); style.configure("Treeview",background="#1f2937",foreground="white",fieldbackground="#1f2937",rowheight=34); style.configure("Treeview.Heading",background="#263449",foreground="white")
-  top=tk.Frame(root,bg="#111827",padx=22,pady=18); top.pack(fill="x")
-  tk.Label(top,text="ARCHIST STORE",font=("Segoe UI",22,"bold"),fg="white",bg="#111827").pack(anchor="w")
-  tk.Label(top,text="Discover applications from Debian and Flathub",fg="#9ca3af",bg="#111827").pack(anchor="w")
-  self.search=tk.StringVar(); e=tk.Entry(root,textvariable=self.search,font=("Segoe UI",12),bg="#1f2937",fg="white",insertbackground="white",relief="flat"); e.pack(fill="x",padx=22,pady=(0,12)); e.insert(0,"Search applications…"); e.bind("<KeyRelease>",lambda _:self.populate())
-  self.tree=ttk.Treeview(root,columns=("category","apt","flatpak"),show="headings"); 
-  for col,label in [("category","Category"),("apt","Debian package"),("flatpak","Flathub ID")]: self.tree.heading(col,text=label)
-  self.tree.column("category",width=130); self.tree.column("apt",width=180); self.tree.column("flatpak",width=260); self.tree.pack(fill="both",expand=True,padx=22)
-  self.names={}
-  self.tree.bind("<<TreeviewSelect>>",self.select)
-  bar=tk.Frame(root,bg="#111827",padx=22,pady=14); bar.pack(fill="x")
-  self.status=tk.StringVar(value="Select an app to install it."); tk.Label(bar,textvariable=self.status,fg="#cbd5e1",bg="#111827").pack(side="left")
-  tk.Button(bar,text="Install APT",command=lambda:self.action("apt"),bg="#2563eb",fg="white",relief="flat",padx=14,pady=8).pack(side="right",padx=4)
-  tk.Button(bar,text="Install Flatpak",command=lambda:self.action("flatpak"),bg="#0f766e",fg="white",relief="flat",padx=14,pady=8).pack(side="right",padx=4)
-  self.populate()
- def populate(self):
-  self.tree.delete(*self.tree.get_children()); q=self.search.get().lower()
-  for name,apt,fp,cat in CATALOG:
-   if q and q not in " ".join((name,apt,fp,cat)).lower(): continue
-   iid=self.tree.insert("", "end",values=(cat,apt,fp)); self.names[iid]=(name,apt,fp)
- def select(self,_=None):
-  s=self.tree.selection()
-  if s:self.status.set("Selected: "+self.names[s[0]][0])
- def action(self,kind):
-  s=self.tree.selection()
-  if not s: messagebox.showinfo("ARCHIST Store","Select an application first."); return
-  name,apt,fp=self.names[s[0]]
-  if not messagebox.askyesno("Confirm installation",f"Install {name} using {kind.upper()}?"): return
-  cmd=["pkexec","apt-get","install","-y",apt] if kind=="apt" else ["flatpak","install","--user","-y","flathub",fp]
-  if kind=="flatpak" and not shutil.which("flatpak"): messagebox.showerror("Unavailable","Flatpak is not installed."); return
-  self.status.set("Installing "+name+"…")
-  def work():
-   try:
-    p=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=3600)
-    self.root.after(0,lambda:self.status.set(("Installed: " if p.returncode==0 else "Install failed: ")+name))
-    if p.returncode: self.root.after(0,lambda:messagebox.showerror("Install failed",p.stdout[-2500:]))
-   except Exception as ex:self.root.after(0,lambda:messagebox.showerror("ARCHIST Store",str(ex)))
-  threading.Thread(target=work,daemon=True).start()
-if __name__=="__main__": Store(tk.Tk()).root.mainloop()
+    def __init__(self, root):
+        self.root = root
+        self.root.title("ARCHIST Store")
+        self.root.geometry("980x680")
+        self.root.minsize(760, 520)
+        root.configure(bg=BG)
+        self.selected = None
+        self.category = tk.StringVar(value="All")
+        self.query = tk.StringVar()
+        self.build()
+        self.populate()
+
+    def build(self):
+        header = tk.Frame(self.root, bg=BG, padx=26, pady=20)
+        header.pack(fill="x")
+        tk.Label(header, text="ARCHIST STORE", bg=BG, fg=FG,
+                 font=("Noto Sans", 23, "bold")).pack(anchor="w")
+        tk.Label(header, text="Find trusted desktop apps for your ARCHIST system.",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", pady=(3, 0))
+
+        filters = tk.Frame(self.root, bg=BG, padx=26)
+        filters.pack(fill="x", pady=(0, 14))
+        search = tk.Entry(filters, textvariable=self.query, bg=PANEL, fg=FG,
+                          insertbackground=FG, relief="flat", font=("Noto Sans", 11))
+        search.pack(side="left", fill="x", expand=True, ipady=10)
+        search.bind("<KeyRelease>", lambda _event: self.populate())
+        categories = ["All"] + sorted({row[1] for row in CATALOG})
+        chooser = ttk.Combobox(filters, textvariable=self.category, values=categories,
+                               state="readonly", width=18)
+        chooser.pack(side="right", padx=(10, 0), ipady=5)
+        chooser.bind("<<ComboboxSelected>>", lambda _event: self.populate())
+
+        body = tk.Frame(self.root, bg=BG, padx=26)
+        body.pack(fill="both", expand=True)
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Treeview", background=PANEL, foreground=FG,
+                        fieldbackground=PANEL, rowheight=38, borderwidth=0)
+        style.configure("Treeview.Heading", background=CARD, foreground=FG,
+                        font=("Noto Sans", 9, "bold"), relief="flat")
+        style.map("Treeview", background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        self.tree = ttk.Treeview(body, columns=("category", "apt", "flatpak"),
+                                 show="headings", selectmode="browse")
+        for col, label in (("category", "Category"), ("apt", "Debian package"),
+                           ("flatpak", "Flathub application ID")):
+            self.tree.heading(col, text=label)
+        self.tree.column("category", width=145, stretch=False)
+        self.tree.column("apt", width=190, stretch=False)
+        self.tree.column("flatpak", width=300)
+        scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.tree.bind("<<TreeviewSelect>>", self.on_select)
+        self.tree.bind("<Double-1>", lambda _event: self.install("apt"))
+
+        footer = tk.Frame(self.root, bg=BG, padx=26, pady=16)
+        footer.pack(fill="x")
+        self.status = tk.StringVar(value="Choose an application to see installation options.")
+        tk.Label(footer, textvariable=self.status, bg=BG, fg=MUTED,
+                 font=("Noto Sans", 9)).pack(side="left", fill="x", expand=True)
+        tk.Button(footer, text="Install with APT", command=lambda: self.install("apt"),
+                  bg=ACCENT, fg="white", relief="flat", padx=16, pady=9).pack(side="right", padx=(8, 0))
+        tk.Button(footer, text="Install with Flatpak", command=lambda: self.install("flatpak"),
+                  bg="#087f75", fg="white", relief="flat", padx=16, pady=9).pack(side="right")
+
+    def populate(self):
+        self.tree.delete(*self.tree.get_children())
+        q = self.query.get().strip().casefold()
+        category = self.category.get()
+        for name, group, apt, flatpak in CATALOG:
+            if category != "All" and group != category:
+                continue
+            if q and q not in " ".join((name, group, apt, flatpak)).casefold():
+                continue
+            self.tree.insert("", "end", iid=name, values=(group, apt, flatpak), text=name)
+        self.selected = None
+
+    def on_select(self, _event=None):
+        ids = self.tree.selection()
+        self.selected = ids[0] if ids else None
+        if self.selected:
+            self.status.set("Selected: " + self.selected)
+
+    def install(self, method):
+        if not self.selected:
+            messagebox.showinfo("ARCHIST Store", "Select an application first.", parent=self.root)
+            return
+        row = next(item for item in CATALOG if item[0] == self.selected)
+        name, _group, apt, flatpak = row
+        if method == "flatpak" and not shutil.which("flatpak"):
+            messagebox.showerror("Unavailable", "Flatpak is not installed on this system.", parent=self.root)
+            return
+        if method == "apt" and not shutil.which("pkexec"):
+            messagebox.showerror("Unavailable", "pkexec is required for graphical administrator approval.", parent=self.root)
+            return
+        if not messagebox.askyesno("Confirm installation",
+                                   f"Install {name} using {method.upper()}?\n\n"
+                                   "The package manager may download additional dependencies.",
+                                   parent=self.root):
+            return
+        self.status.set("Preparing installation of " + name + "…")
+        for child in self.root.winfo_children():
+            pass
+
+        def worker():
+            try:
+                if method == "apt":
+                    cmd = ["pkexec", "apt-get", "install", "-y", apt]
+                    result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, timeout=3600)
+                else:
+                    remotes = subprocess.run(["flatpak", "remotes", "--user", "--columns=name"],
+                                             text=True, capture_output=True, timeout=20)
+                    if "flathub" not in remotes.stdout.split():
+                        add = subprocess.run(
+                            ["flatpak", "remote-add", "--user", "--if-not-exists",
+                             "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"],
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
+                        if add.returncode:
+                            raise RuntimeError(add.stdout[-2500:])
+                    result = subprocess.run(
+                        ["flatpak", "install", "--user", "-y", "flathub", flatpak],
+                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600)
+                ok = result.returncode == 0
+                detail = result.stdout[-2500:]
+                self.root.after(0, lambda: self.status.set(
+                    ("Installed: " if ok else "Installation failed: ") + name))
+                if not ok:
+                    self.root.after(0, lambda: messagebox.showerror(
+                        "Installation failed", detail or "Package manager returned an error.",
+                        parent=self.root))
+            except Exception as exc:
+                self.root.after(0, lambda: self.status.set("Could not install " + name))
+                self.root.after(0, lambda: messagebox.showerror(
+                    "ARCHIST Store", str(exc), parent=self.root))
+        threading.Thread(target=worker, daemon=True).start()
+
+
+if __name__ == "__main__":
+    Store(tk.Tk()).root.mainloop()

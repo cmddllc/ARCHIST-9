@@ -1,65 +1,249 @@
 #!/usr/bin/python3
-"""ARCHIST Files: lightweight graphical file manager."""
+"""ARCHIST Files — graphical file browser with safe trash-first deletion."""
+import os
+import shutil
+import subprocess
+import time
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
-import subprocess, shutil
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
+FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
+
+
 class Files:
- def __init__(self,r):
-  self.r=r; self.path=Path.home(); r.title("ARCHIST Files"); r.geometry("1000x650"); r.minsize(700,450); r.configure(bg="#111827")
-  top=tk.Frame(r,bg="#111827",padx=12,pady=10); top.pack(fill="x")
-  tk.Label(top,text="ARCHIST FILES",font=("Segoe UI",18,"bold"),fg="white",bg="#111827").pack(side="left")
-  self.loc=tk.StringVar(value=str(self.path)); ent=tk.Entry(top,textvariable=self.loc,bg="#1f2937",fg="white",insertbackground="white",relief="flat"); ent.pack(side="left",fill="x",expand=True,padx=14); ent.bind("<Return>",lambda _:self.go())
-  tk.Button(top,text="Go",command=self.go).pack(side="right")
-  bar=tk.Frame(r,bg="#172033",padx=8,pady=7);bar.pack(fill="x")
-  for label,fn in [("Home",lambda:self.open(Path.home())),("New Folder",self.mkdir),("Copy",self.copy),("Move",self.move),("Delete",self.delete),("Open",self.open_selected)]:
-   tk.Button(bar,text=label,command=fn,bg="#263449",fg="white",relief="flat",padx=10).pack(side="left",padx=3)
-  body=tk.Frame(r,bg="#111827");body.pack(fill="both",expand=True,padx=12,pady=12)
-  self.tree=ttk.Treeview(body,columns=("kind","size","modified"),show="tree headings"); self.tree.heading("#0",text="Name");self.tree.heading("kind",text="Type");self.tree.heading("size",text="Size");self.tree.heading("modified",text="Modified")
-  self.tree.column("#0",width=420);self.tree.column("kind",width=100);self.tree.column("size",width=100);self.tree.column("modified",width=180)
-  self.tree.pack(fill="both",expand=True);self.tree.bind("<Double-1>",lambda _:self.open_selected())
-  self.open(self.path)
- def open(self,p):
-  try:
-   p=p.expanduser().resolve()
-   if not p.is_dir(): subprocess.Popen(["xdg-open",str(p)]);return
-   self.path=p;self.loc.set(str(p));self.tree.delete(*self.tree.get_children())
-   for x in sorted(p.iterdir(),key=lambda z:(not z.is_dir(),z.name.lower())):
-    try:
-     st=x.stat(); kind="Folder" if x.is_dir() else (x.suffix.lower() or "File"); size="—" if x.is_dir() else f"{st.st_size:,} B"
-     self.tree.insert("","end",iid=str(x),text=x.name,values=(kind,size, __import__("time").strftime("%Y-%m-%d %H:%M",__import__("time").localtime(st.st_mtime))))
-    except OSError: pass
-  except Exception as e:messagebox.showerror("ARCHIST Files",str(e))
- def go(self):self.open(Path(self.loc.get()))
- def selected(self):
-  s=self.tree.selection()
-  return Path(s[0]) if s else None
- def open_selected(self):
-  p=self.selected()
-  if p:self.open(p)
- def mkdir(self):
-  from tkinter.simpledialog import askstring
-  n=askstring("New folder","Folder name:")
-  if n:
-   try:(self.path/n).mkdir();self.open(self.path)
-   except Exception as e:messagebox.showerror("Error",str(e))
- def copy(self):
-  p=self.selected()
-  if not p:return
-  d=filedialog.askdirectory(title="Copy to")
-  if d:
-   try:shutil.copytree(p,Path(d)/p.name) if p.is_dir() else shutil.copy2(p,d);self.open(self.path)
-   except Exception as e:messagebox.showerror("Copy failed",str(e))
- def move(self):
-  p=self.selected()
-  if not p:return
-  d=filedialog.askdirectory(title="Move to")
-  if d:
-   try:shutil.move(str(p),d);self.open(self.path)
-   except Exception as e:messagebox.showerror("Move failed",str(e))
- def delete(self):
-  p=self.selected()
-  if p and messagebox.askyesno("Confirm delete",f"Permanently delete {p.name}?"):
-   try:shutil.rmtree(p) if p.is_dir() else p.unlink();self.open(self.path)
-   except Exception as e:messagebox.showerror("Delete failed",str(e))
-if __name__=="__main__":Files(tk.Tk()).r.mainloop()
+    def __init__(self, root):
+        self.root = root
+        self.path = Path.home()
+        self.show_hidden = tk.BooleanVar(value=False)
+        root.title("ARCHIST Files")
+        root.geometry("1100x720")
+        root.minsize(760, 500)
+        root.configure(bg=BG)
+        self.build()
+        self.refresh()
+
+    def build(self):
+        header = tk.Frame(self.root, bg=BG, padx=18, pady=14)
+        header.pack(fill="x")
+        tk.Label(header, text="ARCHIST FILES", bg=BG, fg=FG,
+                 font=("Noto Sans", 20, "bold")).pack(side="left")
+        self.location = tk.StringVar()
+        address = tk.Entry(header, textvariable=self.location, bg=PANEL, fg=FG,
+                           insertbackground=FG, relief="flat", font=("Noto Sans", 10))
+        address.pack(side="left", fill="x", expand=True, padx=18, ipady=9)
+        address.bind("<Return>", lambda _event: self.go())
+
+        toolbar = tk.Frame(self.root, bg=CARD, padx=12, pady=9)
+        toolbar.pack(fill="x")
+        actions = [
+            ("Back", self.back), ("Up", self.up), ("Home", self.home),
+            ("Refresh", self.refresh), ("New Folder", self.mkdir),
+            ("Copy", self.copy), ("Move", self.move), ("Rename", self.rename),
+            ("Move to Trash", self.trash), ("Open", self.open_selected),
+        ]
+        for label, action in actions:
+            tk.Button(toolbar, text=label, command=action, bg=CARD, fg=FG,
+                      activebackground=ACCENT, activeforeground="white",
+                      relief="flat", padx=9, pady=6, cursor="hand2").pack(side="left", padx=2)
+        tk.Checkbutton(toolbar, text="Show hidden", variable=self.show_hidden,
+                       command=self.refresh, bg=CARD, fg=FG, selectcolor=PANEL,
+                       activebackground=CARD, activeforeground=FG).pack(side="right")
+
+        content = tk.Frame(self.root, bg=BG, padx=18, pady=14)
+        content.pack(fill="both", expand=True)
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Treeview", background=PANEL, foreground=FG,
+                        fieldbackground=PANEL, rowheight=31, borderwidth=0)
+        style.configure("Treeview.Heading", background=CARD, foreground=FG,
+                        font=("Noto Sans", 9, "bold"), relief="flat")
+        style.map("Treeview", background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        self.tree = ttk.Treeview(content, columns=("type", "size", "modified"),
+                                 show="tree headings", selectmode="browse")
+        self.tree.heading("#0", text="Name")
+        for col, label in (("type", "Type"), ("size", "Size"), ("modified", "Modified")):
+            self.tree.heading(col, text=label)
+        self.tree.column("#0", width=440)
+        self.tree.column("type", width=130, stretch=False)
+        self.tree.column("size", width=130, stretch=False, anchor="e")
+        self.tree.column("modified", width=175, stretch=False)
+        scroll = ttk.Scrollbar(content, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.tree.bind("<Double-1>", lambda _event: self.open_selected())
+        self.tree.bind("<Return>", lambda _event: self.open_selected())
+        self.tree.bind("<BackSpace>", lambda _event: self.up())
+
+        self.status = tk.StringVar()
+        tk.Label(self.root, textvariable=self.status, bg=BG, fg=MUTED,
+                 anchor="w", padx=20, pady=8, font=("Noto Sans", 9)).pack(fill="x")
+
+    def refresh(self):
+        try:
+            self.path = self.path.expanduser().resolve(strict=True)
+            if not self.path.is_dir():
+                self.path = self.path.parent
+            self.location.set(str(self.path))
+            self.tree.delete(*self.tree.get_children())
+            count = 0
+            for item in sorted(self.path.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold())):
+                if not self.show_hidden.get() and item.name.startswith("."):
+                    continue
+                try:
+                    stat = item.stat()
+                    is_dir = item.is_dir()
+                    kind = "Folder" if is_dir else (item.suffix.lower() or "File")
+                    size = "—" if is_dir else self.human_size(stat.st_size)
+                    modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(stat.st_mtime))
+                    self.tree.insert("", "end", iid=str(item), text=item.name,
+                                     values=(kind, size, modified))
+                    count += 1
+                except OSError:
+                    continue
+            self.status.set(f"{self.path}    •    {count} items")
+        except (OSError, PermissionError) as exc:
+            messagebox.showerror("ARCHIST Files", str(exc), parent=self.root)
+
+    @staticmethod
+    def human_size(size):
+        value = float(size)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
+
+    def selected(self):
+        selection = self.tree.selection()
+        return Path(selection[0]) if selection else None
+
+    def go(self):
+        target = Path(self.location.get()).expanduser()
+        if target.exists() and target.is_dir():
+            self.path = target
+            self.refresh()
+        else:
+            messagebox.showwarning("Invalid location", "That folder does not exist or cannot be opened.", parent=self.root)
+
+    def back(self):
+        if len(self.history) > 1:
+            self.history.pop()
+            self.path = self.history.pop()
+            self.refresh()
+
+    def up(self):
+        if self.path.parent != self.path:
+            self.path = self.path.parent
+            self.refresh()
+
+    def home(self):
+        self.path = Path.home()
+        self.refresh()
+
+    def open_selected(self):
+        item = self.selected()
+        if not item:
+            return
+        if item.is_dir():
+            self.path = item
+            self.refresh()
+        else:
+            try:
+                subprocess.Popen(["xdg-open", str(item)], start_new_session=True)
+            except OSError as exc:
+                messagebox.showerror("Open failed", str(exc), parent=self.root)
+
+    def mkdir(self):
+        name = simpledialog.askstring("New folder", "Folder name:", parent=self.root)
+        if not name:
+            return
+        if name in (".", "..") or "/" in name or "\\x00" in name:
+            messagebox.showwarning("Invalid name", "Enter a simple folder name.", parent=self.root)
+            return
+        try:
+            (self.path / name).mkdir()
+            self.refresh()
+        except OSError as exc:
+            messagebox.showerror("Create folder failed", str(exc), parent=self.root)
+
+    def copy(self):
+        source = self.selected()
+        if not source:
+            return
+        destination = filedialog.askdirectory(title="Copy to folder", parent=self.root)
+        if not destination:
+            return
+        target = Path(destination) / source.name
+        try:
+            if target.exists():
+                raise FileExistsError(f"{target.name} already exists in the destination.")
+            shutil.copytree(source, target) if source.is_dir() else shutil.copy2(source, target)
+            self.refresh()
+        except (OSError, shutil.Error) as exc:
+            messagebox.showerror("Copy failed", str(exc), parent=self.root)
+
+    def move(self):
+        source = self.selected()
+        if not source:
+            return
+        destination = filedialog.askdirectory(title="Move to folder", parent=self.root)
+        if not destination:
+            return
+        try:
+            target = Path(destination) / source.name
+            if target.exists():
+                raise FileExistsError(f"{target.name} already exists in the destination.")
+            shutil.move(str(source), str(target))
+            self.refresh()
+        except (OSError, shutil.Error) as exc:
+            messagebox.showerror("Move failed", str(exc), parent=self.root)
+
+    def rename(self):
+        source = self.selected()
+        if not source:
+            return
+        name = simpledialog.askstring("Rename", "New name:", initialvalue=source.name, parent=self.root)
+        if not name or name == source.name:
+            return
+        if name in (".", "..") or "/" in name or "\\x00" in name:
+            messagebox.showwarning("Invalid name", "Enter a simple file or folder name.", parent=self.root)
+            return
+        try:
+            target = source.with_name(name)
+            if target.exists():
+                raise FileExistsError(f"{name} already exists.")
+            source.rename(target)
+            self.refresh()
+        except OSError as exc:
+            messagebox.showerror("Rename failed", str(exc), parent=self.root)
+
+    def trash(self):
+        source = self.selected()
+        if not source:
+            return
+        if not shutil.which("gio"):
+            messagebox.showerror("Trash unavailable",
+                                 "The safe Trash service (gio) is not installed. Nothing was deleted.",
+                                 parent=self.root)
+            return
+        if not messagebox.askyesno("Move to Trash",
+                                   f"Move “{source.name}” to Trash?\nYou can restore it later from Trash.",
+                                   parent=self.root):
+            return
+        try:
+            result = subprocess.run(["gio", "trash", str(source)], text=True,
+                                    capture_output=True, timeout=60)
+            if result.returncode:
+                raise RuntimeError(result.stderr.strip() or "Trash operation failed.")
+            self.refresh()
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            messagebox.showerror("Move to Trash failed", str(exc), parent=self.root)
+
+
+if __name__ == "__main__":
+    app = Files(tk.Tk())
+    app.history = [app.path]
+    app.root.mainloop()
