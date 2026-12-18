@@ -61,6 +61,22 @@ jobs:
           xorriso -indev ARCHIST-OS-Alpha-amd64.iso -report_el_torito plain | tee el-torito-report.txt
           grep -Eqi '0xEF|UEFI' el-torito-report.txt
 
+      - name: Inspect built OS identity and required ARCHIST components
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xorriso squashfs-tools
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /live/filesystem.squashfs /tmp/archist-filesystem.squashfs
+          test -s /tmp/archist-filesystem.squashfs
+          unsquashfs -cat /tmp/archist-filesystem.squashfs etc/os-release | tee /tmp/archist-os-release
+          grep -q '^NAME="ARCHIST OS"' /tmp/archist-os-release
+          grep -q '^ID=archist' /tmp/archist-os-release
+          unsquashfs -cat /tmp/archist-filesystem.squashfs etc/archist-release | grep -q '^ARCHIST OS'
+          unsquashfs -cat /tmp/archist-filesystem.squashfs etc/issue | grep -q '^ARCHIST OS'
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/local/bin/archist-diagnostics >/dev/null
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/local/bin/archist-start-menu >/dev/null
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'Name=ARCHIST OS'
+          echo "ARCHIST identity and required desktop components are present in the ISO."
       - name: BIOS and UEFI QEMU boot smoke tests
         run: |
           sudo apt-get install -y qemu-system-x86 ovmf
