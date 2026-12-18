@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
 
-lb config \
+# "noauto" prevents live-build from re-entering this auto/config script.
+lb config noauto \
   --mode debian \
   --distribution trixie \
   --architectures amd64 \
