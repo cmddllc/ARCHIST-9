@@ -42,6 +42,7 @@ class ControlCenter:
                 ("File manager", ["dolphin"]),
             ]),
             ("System maintenance", [
+                ("Hardware diagnostics", ["konsole", "-e", "archist-diagnostics"]),
                 ("Check compatibility", ["archist-compatibility", "status"]),
                 ("System information", ["konsole", "-e", "archist-system-info"]),
                 ("Install updates", ["konsole", "-e", "archist-update"]),

@@ -20,7 +20,7 @@ class Welcome:
         panel = tk.Frame(root, bg="#1b2738", padx=20, pady=18)
         panel.pack(fill="both", expand=True, padx=24, pady=8)
         paragraphs = [
-            ("Welcome", "ARCHIST is an early Debian + KDE Plasma desktop project. Linux applications are the primary native experience."),
+            ("Welcome", "ARCHIST OS is an independent desktop experience built on an open-source Linux foundation (Debian 13 + KDE Plasma). Linux applications are the primary native experience."),
             ("Windows apps", "Wine is included for compatibility. Not every EXE or MSI works, and some apps need extra configuration."),
             ("Android apps", "Waydroid is optional and depends on kernel binder support, graphics drivers and your desktop session."),
             ("Gaming", "Steam/Proton is optional. A capable GPU and additional RAM are recommended."),

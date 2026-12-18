@@ -46,6 +46,13 @@ kcalc
 wine64
 dosbox
 fwupd
+pciutils
+usbutils
+alsa-utils
+rfkill
+smartmontools
+lm-sensors
+lshw
 btrfs-progs
 plymouth
 plymouth-themes

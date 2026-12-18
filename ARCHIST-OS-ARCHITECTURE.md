@@ -7,7 +7,7 @@ ARCHIST OS is an open-source, Linux-kernel-based desktop operating system with a
 ## Current alpha scope
 
 - Debian live ISO with KDE Plasma and ARCHIST branding.
-- Standalone searchable ARCHIST Start Menu alpha, Welcome guide and basic system/compatibility utilities.
+- Standalone searchable ARCHIST Start Menu alpha, Welcome guide, Control Center, system/compatibility utilities and read-only hardware diagnostics.
 - APT, Flatpak and Discover for native Linux software.
 - Wine64 and wine32:i386 runtime foundations, DOSBox and optional Steam/Waydroid setup helpers.
 - Plymouth splash and Calamares installer branding overlay.

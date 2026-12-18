@@ -1,0 +1,31 @@
+#!/bin/bash
+# Read-only ARCHIST hardware and system diagnostic report.
+set -uo pipefail
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="${HOME}/Desktop/ARCHIST-Diagnostics-${STAMP}.txt"
+mkdir -p "${HOME}/Desktop"
+{
+ echo "ARCHIST OS — Hardware Diagnostics"
+ echo "Generated: $(date -Is)"
+ echo "This report may contain device identifiers and local network information."
+ run() { label="$1"; shift; printf '\n===== %s =====\n' "$label"; if command -v "$1" >/dev/null 2>&1; then "$@" 2>&1 || true; else echo "Not installed: $1"; fi; }
+ run "OS identity" cat /etc/os-release
+ run "Kernel and architecture" uname -a
+ run "CPU" lscpu
+ run "Memory" free -h
+ run "Storage devices" lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL
+ run "Disk space" df -hT
+ run "PCI devices" lspci -nn
+ run "USB devices" lsusb
+ run "Network links" ip -brief link
+ run "Network addresses" ip -brief address
+ run "Network manager" nmcli device status
+ run "Wireless blocks" rfkill list
+ run "Audio devices" aplay -l
+ run "Audio server" pactl info
+ run "Sensors" sensors
+ run "Failed services" systemctl --failed --no-pager
+} | tee "$OUT"
+echo
+echo "Report saved to: $OUT"
+echo "Review it for private network/device details before sharing."

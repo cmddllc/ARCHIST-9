@@ -20,7 +20,8 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 - Steam/Proton is optional and requires Debian contrib/non-free repositories and capable graphics hardware.
 - Waydroid is not bundled by default. The helper checks binder support and explains setup; Android app support depends on kernel, GPU and session compatibility.
 - Darling/macOS app compatibility is not included and remains research-only. iOS apps are not generally supported on ordinary PCs.
-- A custom App Store, atomic updates/rollback, recovery environment, full driver manager and broad hardware certification remain future work.
+- A dedicated custom App Store frontend, atomic updates/rollback, recovery environment, full driver manager and broad hardware certification remain future work.
+- ARCHIST Hardware Diagnostics generates a read-only report for CPU, memory, storage, graphics, USB, networking, audio and failed services.
 
 ## Build and validation
 

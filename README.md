@@ -11,7 +11,8 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 - APT and Flatpak/Flathub software installation through KDE Discover.
 - Wine 64-bit and 32-bit runtime foundations, plus DOSBox for legacy DOS programs.
 - Optional Steam/Proton setup helper and Android/Waydroid readiness/install helper.
-- BIOS/UEFI ISO build, boot-catalog validation and QEMU process smoke tests in GitHub Actions.
+- BIOS/UEFI ISO build, boot-catalog validation, in-ISO ARCHIST identity/component checks and QEMU process smoke tests in GitHub Actions.
+- Read-only hardware diagnostics report for troubleshooting CPU, memory, storage, graphics, USB, network and audio.
 
 ## Build and download
 
