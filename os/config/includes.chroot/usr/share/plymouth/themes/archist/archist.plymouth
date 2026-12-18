@@ -1,7 +1,6 @@
 [Plymouth Theme]
 Name=ARCHIST OS
 Description=ARCHIST 9 branded boot and shutdown theme
-Description=ARCHIST 9 branded boot and shutdown theme
 ModuleName=two-step
 
 [two-step]
