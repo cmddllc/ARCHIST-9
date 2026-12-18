@@ -1,55 +1,46 @@
 #!/bin/sh
-# Configure ARCHIST Plymouth splash and brand the Debian Calamares installer.
+# Configure ARCHIST Plymouth splash and apply ARCHIST branding to Calamares.
 set -eu
-
 PLYMOUTH_THEME_DIR="/usr/share/plymouth/themes/archist"
+SPINNER_THEME_DIR="/usr/share/plymouth/themes/spinner"
 mkdir -p "$PLYMOUTH_THEME_DIR"
-
-if [ -d /usr/share/plymouth/themes/spinner ]; then
-    cp -a /usr/share/plymouth/themes/spinner/. "$PLYMOUTH_THEME_DIR/"
+if [ -d "$SPINNER_THEME_DIR" ] && [ -f "$SPINNER_THEME_DIR/spinner.plymouth" ]; then
+    cp -a "$SPINNER_THEME_DIR/." "$PLYMOUTH_THEME_DIR/"
 else
-    echo "Plymouth spinner assets are missing; cannot configure ARCHIST splash." >&2
+    echo "Plymouth spinner theme assets are missing." >&2
     exit 1
 fi
-
 rsvg-convert -w 192 -h 192 -o "$PLYMOUTH_THEME_DIR/watermark.png" /usr/share/pixmaps/archist-logo.svg
 cat > /etc/plymouth/plymouthd.conf <<'EOF'
 [Daemon]
 Theme=archist
 ShowDelay=0
 EOF
-
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
     plymouth-set-default-theme archist
 fi
-# Ensure the selected theme is embedded in the installed system's initramfs.
 if command -v update-initramfs >/dev/null 2>&1; then
     update-initramfs -u -k all || echo "Warning: initramfs refresh deferred to first boot." >&2
 fi
 
-# Reuse Debian's maintained installer modules, settings and partition logic.
-if [ -f /etc/calamares/settings.conf ] && [ -d /etc/calamares/branding/debian ]; then
-    mkdir -p /etc/calamares/branding
-    cp -a /etc/calamares/branding/debian /etc/calamares/branding/archist
-    sed -i 's/^branding: debian$/branding: archist/' /etc/calamares/settings.conf
-    if [ -f /etc/calamares/branding/archist/branding.desc ]; then
-        sed -i \
-            -e 's/Debian GNU\/Linux/ARCHIST OS/g' \
-            -e 's/Debian/ARCHIST OS/g' \
-            -e 's/^componentName:[[:space:]]*debian/componentName: archist/' \
-            -e 's/debian-logo.png/archist-logo.png/g' \
-            /etc/calamares/branding/archist/branding.desc
-    fi
-    cp /usr/share/pixmaps/archist-logo.svg /etc/calamares/branding/archist/archist-logo.svg
-    rsvg-convert -w 256 -h 256 -o /etc/calamares/branding/archist/archist-logo.png /usr/share/pixmaps/archist-logo.svg
-    if [ -f /usr/share/applications/calamares-install-debian.desktop ]; then
-        sed -i \
-            -e 's/Name=Install Debian GNU\/Linux/Name=Install ARCHIST OS/' \
-            -e 's/Name=Install Debian/Name=Install ARCHIST OS/' \
-            -e 's/Comment=.*$/Comment=Install ARCHIST OS on this computer/' \
-            -e 's|Icon=.*|Icon=/usr/share/pixmaps/archist-logo.svg|' \
-            /usr/share/applications/calamares-install-debian.desktop
+# Debian Calamares branding has lived under /etc or /usr/share across package revisions.
+if [ -f /etc/calamares/settings.conf ]; then
+    BRANDING_SOURCE=""
+    for candidate in /etc/calamares/branding/debian /usr/share/calamares/branding/debian; do
+        if [ -d "$candidate" ]; then BRANDING_SOURCE="$candidate"; break; fi
+    done
+    if [ -n "$BRANDING_SOURCE" ]; then
+        mkdir -p /etc/calamares/branding
+        rm -rf /etc/calamares/branding/archist
+        cp -a "$BRANDING_SOURCE" /etc/calamares/branding/archist
+        sed -i 's/^branding:.*/branding: archist/' /etc/calamares/settings.conf
+        if [ -f /etc/calamares/branding/archist/branding.desc ]; then
+            sed -i -e 's/Debian GNU\/Linux/ARCHIST OS/g' -e 's/Debian/ARCHIST OS/g' -e 's/^componentName:[[:space:]]*debian/componentName: archist/' -e 's/debian-logo.png/archist-logo.png/g' /etc/calamares/branding/archist/branding.desc
+        fi
+        cp /usr/share/pixmaps/archist-logo.svg /etc/calamares/branding/archist/archist-logo.svg
+        rsvg-convert -w 256 -h 256 -o /etc/calamares/branding/archist/archist-logo.png /usr/share/pixmaps/archist-logo.svg
+    else
+        echo "Warning: Debian Calamares branding directory not found; keeping packaged branding." >&2
     fi
 fi
-
 chmod 0644 "$PLYMOUTH_THEME_DIR/archist.plymouth"

@@ -1,9 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 echo "=== ARCHIST Android / Waydroid setup ==="
-if ! grep -qw binder /proc/filesystems && [ ! -d /dev/binderfs ]; then
+if [ ! -d /dev/binderfs ] && [ ! -e /dev/binder ] && command -v modprobe >/dev/null 2>&1; then
+  sudo modprobe binder_linux devices="binder,hwbinder,vndbinder" 2>/dev/null || true
+fi
+if [ ! -d /dev/binderfs ] && grep -qw binder /proc/filesystems; then
+  sudo mkdir -p /dev/binderfs
+  sudo mount -t binder binder /dev/binderfs 2>/dev/null || true
+fi
+if [ ! -d /dev/binderfs ] && [ ! -e /dev/binder ]; then
   echo "Binder support was not detected in the running kernel."
-  echo "Waydroid cannot be set up on this session until binder support is available."
+  echo "Waydroid needs binder/binderfs support; this ISO does not bundle a custom kernel."
   exit 1
 fi
 if ! command -v waydroid >/dev/null 2>&1; then
@@ -13,4 +20,4 @@ if ! command -v waydroid >/dev/null 2>&1; then
   exit 2
 fi
 sudo waydroid init
-echo "Waydroid initialized. Start the container/session using the official instructions for your desktop session."
+echo "Waydroid initialized. Start the container and user session using the official Waydroid instructions."

@@ -3,5 +3,11 @@ Backend=OpenGL
 Enabled=true
 GLCore=true
 
+[Plugins]
+blurEnabled=false
+contrastEnabled=false
+wobblywindowsEnabled=false
+slideEnabled=false
+
 [Windows]
 BorderlessMaximizedWindows=true

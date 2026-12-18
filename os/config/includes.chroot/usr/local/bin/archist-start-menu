@@ -1,22 +1,17 @@
 #!/usr/bin/python3
-"""ARCHIST Start Menu — lightweight searchable launcher for KDE Plasma."""
+"""ARCHIST Start Menu — searchable application launcher for KDE Plasma."""
 import configparser
-import os
 import shlex
+import shutil
 import subprocess
 import tkinter as tk
 from pathlib import Path
 
-BG = "#151923"
-PANEL = "#202735"
-ACCENT = "#3b82f6"
-FG = "#f3f6fc"
-MUTED = "#9aa8ba"
+BG, PANEL, ACCENT, FG, MUTED = "#151923", "#202735", "#3b82f6", "#f3f6fc", "#9aa8ba"
 
 def load_apps():
-    apps = []
+    apps, seen = [], set()
     roots = [Path("/usr/share/applications"), Path.home() / ".local/share/applications"]
-    seen = set()
     for root in roots:
         if not root.exists():
             continue
@@ -28,56 +23,46 @@ def load_apps():
             try:
                 cp.read(file, encoding="utf-8")
                 d = cp["Desktop Entry"]
-                if d.get("Type", "Application") != "Application":
-                    continue
-                if d.getboolean("NoDisplay", fallback=False) or d.getboolean("Hidden", fallback=False):
+                if d.get("Type", "Application") != "Application" or d.getboolean("NoDisplay", fallback=False) or d.getboolean("Hidden", fallback=False) or d.getboolean("Terminal", fallback=False):
                     continue
                 name, command = d.get("Name", "").strip(), d.get("Exec", "").strip()
-                if not name or not command or d.getboolean("Terminal", fallback=False):
-                    continue
-                apps.append({"name": name, "exec": command, "file": str(file),
-                             "categories": d.get("Categories", "")})
+                if name and command:
+                    apps.append({"name": name, "exec": command, "categories": d.get("Categories", "")})
             except Exception:
                 continue
     return sorted(apps, key=lambda x: x["name"].casefold())
 
 def command_for(entry):
-    parts = shlex.split(entry["exec"])
-    cleaned = []
+    parts, cleaned = shlex.split(entry["exec"]), []
     for part in parts:
         if part.startswith("%") and len(part) == 2:
             continue
-        part = part.replace("%U", "").replace("%u", "").replace("%F", "").replace("%f", "")
+        for code in ("%U", "%u", "%F", "%f", "%i", "%c", "%k"):
+            part = part.replace(code, "")
         if part:
             cleaned.append(part)
     return cleaned
 
 class StartMenu:
     def __init__(self, root):
-        self.root = root
-        self.apps = load_apps()
-        self.category = "All"
-        self.root.title("ARCHIST Start")
-        self.root.configure(bg=BG)
-        self.root.geometry("760x590")
-        self.root.minsize(620, 470)
-        self.root.attributes("-topmost", True)
+        self.root, self.apps, self.category = root, load_apps(), "All"
+        root.title("ARCHIST Start")
+        root.configure(bg=BG)
+        root.geometry("760x590")
+        root.minsize(620, 470)
+        root.attributes("-topmost", True)
         self.build()
         self.refresh()
-        self.root.bind("<Escape>", lambda _e: self.root.destroy())
-        self.root.bind("<Control-f>", lambda _e: self.search.focus_set())
+        root.bind("<Escape>", lambda _e: root.destroy())
+        root.bind("<Control-f>", lambda _e: self.search.focus_set())
 
     def build(self):
         header = tk.Frame(self.root, bg=BG, padx=24, pady=20)
         header.pack(fill="x")
-        tk.Label(header, text="ARCHIST", bg=BG, fg=FG,
-                 font=("Segoe UI", 23, "bold")).pack(anchor="w")
-        tk.Label(header, text="Your apps. Your workspace.", bg=BG, fg=MUTED,
-                 font=("Segoe UI", 10)).pack(anchor="w", pady=(2, 12))
-        self.search = tk.Entry(header, bg=PANEL, fg=FG, insertbackground=FG,
-                               relief="flat", font=("Segoe UI", 12))
+        tk.Label(header, text="ARCHIST", bg=BG, fg=FG, font=("Noto Sans", 23, "bold")).pack(anchor="w")
+        tk.Label(header, text="Your apps. Your workspace.", bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", pady=(2, 12))
+        self.search = tk.Entry(header, bg=PANEL, fg=FG, insertbackground=FG, relief="flat", font=("Noto Sans", 12))
         self.search.pack(fill="x", ipady=10)
-        self.search.insert(0, "")
         self.search.bind("<KeyRelease>", lambda _e: self.refresh())
         body = tk.Frame(self.root, bg=BG, padx=20, pady=8)
         body.pack(fill="both", expand=True)
@@ -88,18 +73,15 @@ class StartMenu:
             tk.Button(nav, text=label, anchor="w", command=lambda x=label: self.set_category(x),
                       bg=PANEL if label == "All" else BG, fg=FG, activebackground=ACCENT,
                       activeforeground="white", relief="flat", padx=12, pady=9,
-                      font=("Segoe UI", 10)).pack(fill="x", pady=2)
+                      font=("Noto Sans", 10)).pack(fill="x", pady=2)
         right = tk.Frame(body, bg=BG)
         right.pack(side="left", fill="both", expand=True)
-        self.heading = tk.Label(right, text="All apps", bg=BG, fg=FG,
-                                font=("Segoe UI", 13, "bold"))
+        self.heading = tk.Label(right, text="All apps", bg=BG, fg=FG, font=("Noto Sans", 13, "bold"))
         self.heading.pack(anchor="w", pady=(0, 8))
         frame = tk.Frame(right, bg=PANEL)
         frame.pack(fill="both", expand=True)
-        self.listbox = tk.Listbox(frame, bg=PANEL, fg=FG, selectbackground=ACCENT,
-                                  selectforeground="white", relief="flat",
-                                  font=("Segoe UI", 11), activestyle="none",
-                                  highlightthickness=0)
+        self.listbox = tk.Listbox(frame, bg=PANEL, fg=FG, selectbackground=ACCENT, selectforeground="white",
+                                  relief="flat", font=("Noto Sans", 11), activestyle="none", highlightthickness=0)
         scroll = tk.Scrollbar(frame, command=self.listbox.yview)
         self.listbox.configure(yscrollcommand=scroll.set)
         self.listbox.pack(side="left", fill="both", expand=True, padx=8, pady=8)
@@ -108,32 +90,22 @@ class StartMenu:
         self.listbox.bind("<Return>", self.launch_selected)
         footer = tk.Frame(self.root, bg=BG, padx=24, pady=14)
         footer.pack(fill="x")
-        tk.Label(footer, text=f"{len(self.apps)} applications detected",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
-        tk.Button(footer, text="Settings", command=lambda: self.open_cmd("systemsettings"),
-                  bg=PANEL, fg=FG, relief="flat", padx=14, pady=7).pack(side="right", padx=4)
-        tk.Button(footer, text="Files", command=lambda: self.open_cmd("dolphin"),
-                  bg=PANEL, fg=FG, relief="flat", padx=14, pady=7).pack(side="right", padx=4)
-        tk.Button(footer, text="Power", command=self.power_menu,
-                  bg=ACCENT, fg="white", relief="flat", padx=14, pady=7).pack(side="right", padx=4)
+        tk.Label(footer, text=f"{len(self.apps)} applications detected", bg=BG, fg=MUTED, font=("Noto Sans", 9)).pack(side="left")
+        tk.Button(footer, text="Settings", command=lambda: self.open_cmd("systemsettings"), bg=PANEL, fg=FG, relief="flat", padx=14, pady=7).pack(side="right", padx=4)
+        tk.Button(footer, text="Files", command=lambda: self.open_cmd("dolphin"), bg=PANEL, fg=FG, relief="flat", padx=14, pady=7).pack(side="right", padx=4)
+        tk.Button(footer, text="Power", command=self.power_menu, bg=ACCENT, fg="white", relief="flat", padx=14, pady=7).pack(side="right", padx=4)
 
     def set_category(self, category):
         self.category = category
         self.refresh()
 
     def refresh(self):
-        query = self.search.get().casefold().strip()
-        self.visible = []
+        query, self.visible = self.search.get().casefold().strip(), []
         self.listbox.delete(0, "end")
         self.heading.configure(text=self.category + " apps")
-        groups = {
-            "Internet": ("network", "webbrowser"),
-            "Multimedia": ("audio", "video", "graphics"),
-            "Office": ("office", "wordprocessing", "spreadsheet"),
-            "System": ("system", "settings", "monitor"),
-            "Utilities": ("utility", "accessory"),
-            "Development": ("development", "ide"),
-        }
+        groups = {"Internet": ("network", "webbrowser"), "Multimedia": ("audio", "video", "graphics"),
+                  "Office": ("office", "wordprocessing", "spreadsheet"), "System": ("system", "settings", "monitor"),
+                  "Utilities": ("utility", "accessory"), "Development": ("development", "ide")}
         for app in self.apps:
             cats = app["categories"].casefold()
             if self.category != "All" and not any(x in cats for x in groups.get(self.category, ())):
@@ -150,30 +122,38 @@ class StartMenu:
         if not selection:
             return
         app = self.visible[selection[0]]
-        cmd = command_for(app)
-        if not cmd:
-            return
         try:
-            subprocess.Popen(cmd, start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(command_for(app), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             self.root.destroy()
         except Exception as exc:
             self.heading.configure(text=f"Could not launch {app['name']}: {exc}")
 
     def open_cmd(self, command):
-        try:
-            subprocess.Popen([command], start_new_session=True)
-            self.root.destroy()
-        except Exception:
-            pass
+        if not shutil.which(command):
+            self.heading.configure(text=f"{command} is not installed")
+            return
+        subprocess.Popen([command], start_new_session=True)
+        self.root.destroy()
 
     def power_menu(self):
         menu = tk.Menu(self.root, tearoff=0, bg=PANEL, fg=FG)
         menu.add_command(label="Lock Screen", command=lambda: subprocess.Popen(["loginctl", "lock-session"]))
-        menu.add_command(label="Log Out", command=lambda: subprocess.Popen(["qdbus6", "org.kde.ksmserver", "/KSMServer", "logout", "0", "0", "0"]))
+        def logout():
+            for binary in ("qdbus6", "qdbus"):
+                if shutil.which(binary):
+                    try:
+                        subprocess.Popen([binary, "org.kde.ksmserver", "/KSMServer", "logout", "0", "0", "0"])
+                        return
+                    except OSError:
+                        pass
+            self.heading.configure(text="Logout service is unavailable in this session")
+        menu.add_command(label="Log Out", command=logout)
         menu.add_command(label="Restart", command=lambda: subprocess.Popen(["systemctl", "reboot"]))
         menu.add_command(label="Shut Down", command=lambda: subprocess.Popen(["systemctl", "poweroff"]))
-        menu.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
+        try:
+            menu.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
+        finally:
+            menu.grab_release()
 
 if __name__ == "__main__":
     window = tk.Tk()

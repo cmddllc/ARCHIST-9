@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=ARCHIST Start Menu
+Name=ARCHIST Start
 GenericName=Application Launcher
 Comment=Search and launch applications
 Exec=/usr/local/bin/archist-start-menu
 Icon=archist-logo
 Terminal=false
 Categories=System;
-Keywords=start;menu;apps;launcher;
+Keywords=start;menu;apps;launcher;search;

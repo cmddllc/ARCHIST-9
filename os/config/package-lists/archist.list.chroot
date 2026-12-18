@@ -7,6 +7,10 @@ fonts-noto-core
 fonts-noto-color-emoji
 fonts-liberation
 plasma-nm
+plasma-pa
+bluedevil
+powerdevil
+kscreen
 dolphin
 konsole
 kate
@@ -32,7 +36,6 @@ python3-gi
 zenity
 unzip
 p7zip-full
-# KDE tools
 plasma-widgets-addons
 breeze-icon-theme
 systemsettings
@@ -40,12 +43,10 @@ plasma-discover-backend-flatpak
 plasma-systemmonitor
 partitionmanager
 kcalc
-# Compatibility and maintenance foundations
 wine64
 dosbox
 fwupd
 btrfs-progs
-# Boot experience and graphical installer
 plymouth
 plymouth-themes
 librsvg2-bin

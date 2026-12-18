@@ -1,11 +1,15 @@
-// ARCHIST Windows-inspired desktop panel layout for new Plasma users.
+// ARCHIST Plasma desktop layout: branded launcher, pinned apps and native quick settings.
 var panel = new Panel
 panel.location = "bottom"
 panel.height = 46
 panel.alignment = "center"
-panel.addWidget("org.kde.plasma.kickoff")
+
+var kickoff = panel.addWidget("org.kde.plasma.kickoff")
 panel.addWidget("org.kde.plasma.pager")
-panel.addWidget("org.kde.plasma.icontasks")
+var tasks = panel.addWidget("org.kde.plasma.icontasks")
+tasks.currentConfigGroup = ["General"]
+tasks.writeConfig("launchers", "applications:archist-start-menu.desktop,applications:org.kde.dolphin.desktop,applications:firefox-esr.desktop,applications:org.kde.konsole.desktop")
+
 panel.addWidget("org.kde.plasma.systemtray")
 panel.addWidget("org.kde.plasma.digitalclock")
 panel.addWidget("org.kde.plasma.showdesktop")
