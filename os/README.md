@@ -22,6 +22,14 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 - Steam/Proton and Waydroid are optional and depend on repositories, kernel support, graphics drivers and hardware.
 - Darling/macOS application compatibility is not included; iOS applications are not generally supported on ordinary PCs.
 
+## ARCHIST applications added in this development batch
+
+- ARCHIST Store: searchable starter catalogue with explicit APT and Flathub install actions. This is an initial alpha frontend, not yet a full Discover replacement or curated repository.
+- ARCHIST Files: lightweight graphical file browser with folder creation, open, copy, move and permanent delete actions. It is an initial file manager and still needs trash, tabs, previews, network shares and accessibility testing.
+- ARCHIST Security Center: UFW status and opt-in firewall enablement, home-folder archive backup and recovery guidance. It is not an antivirus product and does not yet implement system snapshots or rollback.
+- ARCHIST Update Center: APT update and full-upgrade actions with visible command output.
+- ARCHIST Driver Center: PCI/USB inventory and fwupd firmware status. It does not install every proprietary GPU/Wi-Fi driver automatically.
+
 ## Installer, validation and remaining work
 
 - Calamares package and branding overlay are included, but the complete installation flow still needs interactive testing.

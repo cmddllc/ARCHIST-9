@@ -59,3 +59,11 @@ plymouth-themes
 librsvg2-bin
 calamares
 calamares-settings-debian
+
+# ARCHIST companion apps and hardware tooling
+python3-tk
+flatpak
+fwupd
+firmware-linux
+firmware-linux-free
+firmware-misc-nonfree

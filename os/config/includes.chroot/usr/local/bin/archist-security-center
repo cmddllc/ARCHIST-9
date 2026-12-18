@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""ARCHIST Security Center: status, firewall and maintenance entry points."""
+import tkinter as tk, subprocess, shutil, os
+from tkinter import messagebox
+def run(cmd):
+ try:return subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120).stdout
+ except Exception as e:return str(e)
+r=tk.Tk();r.title("ARCHIST Security Center");r.geometry("760x560");r.configure(bg="#111827")
+tk.Label(r,text="SECURITY & RECOVERY CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=24,pady=(22,4))
+tk.Label(r,text="Review protection status and create a personal backup.",fg="#9ca3af",bg="#111827").pack(anchor="w",padx=24,pady=(0,16))
+box=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat",height=10,wrap="word");box.pack(fill="both",expand=True,padx=24)
+fw=run(["ufw","status","verbose"]) if shutil.which("ufw") else "UFW is not installed."
+box.insert("end","FIREWALL\n"+fw+"\n\nSYSTEM\n"+run(["uname","-srmo"])+"\n"+run(["df","-h","/"])+"\n\n")
+box.configure(state="disabled")
+def firewall():
+ if not messagebox.askyesno("Enable firewall","Enable UFW with default deny incoming and allow outgoing? This may affect services reachable from this computer."):return
+ out=run(["pkexec","ufw","default","deny","incoming"])
+ out+=run(["pkexec","ufw","default","allow","outgoing"])
+ out+=run(["pkexec","ufw","--force","enable"])
+ messagebox.showinfo("Firewall",out[-1800:])
+def backup():
+ from tkinter import filedialog
+ import tarfile,datetime
+ dest=filedialog.asksaveasfilename(defaultextension=".tar.gz",initialfile="ARCHIST-Home-Backup.tar.gz",filetypes=[("Compressed backup","*.tar.gz")])
+ if not dest:return
+ home=os.path.expanduser("~")
+ try:
+  with tarfile.open(dest,"w:gz") as t:t.add(home,arcname="home",filter=lambda x:None if any(z in x.name.split(os.sep) for z in [".cache",".local/share/Trash"]) else x)
+  messagebox.showinfo("Backup complete","Backup created. Store a second copy on another drive.\n"+dest)
+ except Exception as e:messagebox.showerror("Backup failed",str(e))
+def recovery():
+ messagebox.showinfo("Recovery guidance","ARCHIST Alpha does not yet provide transactional rollback. Back up personal files, boot a live USB, inspect disks before repair, and avoid formatting partitions unless you are certain.")
+bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=24,pady=18)
+for label,fn in [("Enable Firewall",firewall),("Back Up Home Folder",backup),("Recovery Guidance",recovery)]:
+ tk.Button(bar,text=label,command=fn,bg="#263449",fg="white",relief="flat",padx=12,pady=9).pack(side="left",padx=5)
+r.mainloop()

@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""ARCHIST Files: lightweight graphical file manager."""
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from pathlib import Path
+import subprocess, shutil
+class Files:
+ def __init__(self,r):
+  self.r=r; self.path=Path.home(); r.title("ARCHIST Files"); r.geometry("1000x650"); r.minsize(700,450); r.configure(bg="#111827")
+  top=tk.Frame(r,bg="#111827",padx=12,pady=10); top.pack(fill="x")
+  tk.Label(top,text="ARCHIST FILES",font=("Segoe UI",18,"bold"),fg="white",bg="#111827").pack(side="left")
+  self.loc=tk.StringVar(value=str(self.path)); ent=tk.Entry(top,textvariable=self.loc,bg="#1f2937",fg="white",insertbackground="white",relief="flat"); ent.pack(side="left",fill="x",expand=True,padx=14); ent.bind("<Return>",lambda _:self.go())
+  tk.Button(top,text="Go",command=self.go).pack(side="right")
+  bar=tk.Frame(r,bg="#172033",padx=8,pady=7);bar.pack(fill="x")
+  for label,fn in [("Home",lambda:self.open(Path.home())),("New Folder",self.mkdir),("Copy",self.copy),("Move",self.move),("Delete",self.delete),("Open",self.open_selected)]:
+   tk.Button(bar,text=label,command=fn,bg="#263449",fg="white",relief="flat",padx=10).pack(side="left",padx=3)
+  body=tk.Frame(r,bg="#111827");body.pack(fill="both",expand=True,padx=12,pady=12)
+  self.tree=ttk.Treeview(body,columns=("kind","size","modified"),show="tree headings"); self.tree.heading("#0",text="Name");self.tree.heading("kind",text="Type");self.tree.heading("size",text="Size");self.tree.heading("modified",text="Modified")
+  self.tree.column("#0",width=420);self.tree.column("kind",width=100);self.tree.column("size",width=100);self.tree.column("modified",width=180)
+  self.tree.pack(fill="both",expand=True);self.tree.bind("<Double-1>",lambda _:self.open_selected())
+  self.open(self.path)
+ def open(self,p):
+  try:
+   p=p.expanduser().resolve()
+   if not p.is_dir(): subprocess.Popen(["xdg-open",str(p)]);return
+   self.path=p;self.loc.set(str(p));self.tree.delete(*self.tree.get_children())
+   for x in sorted(p.iterdir(),key=lambda z:(not z.is_dir(),z.name.lower())):
+    try:
+     st=x.stat(); kind="Folder" if x.is_dir() else (x.suffix.lower() or "File"); size="—" if x.is_dir() else f"{st.st_size:,} B"
+     self.tree.insert("","end",iid=str(x),text=x.name,values=(kind,size, __import__("time").strftime("%Y-%m-%d %H:%M",__import__("time").localtime(st.st_mtime))))
+    except OSError: pass
+  except Exception as e:messagebox.showerror("ARCHIST Files",str(e))
+ def go(self):self.open(Path(self.loc.get()))
+ def selected(self):
+  s=self.tree.selection()
+  return Path(s[0]) if s else None
+ def open_selected(self):
+  p=self.selected()
+  if p:self.open(p)
+ def mkdir(self):
+  from tkinter.simpledialog import askstring
+  n=askstring("New folder","Folder name:")
+  if n:
+   try:(self.path/n).mkdir();self.open(self.path)
+   except Exception as e:messagebox.showerror("Error",str(e))
+ def copy(self):
+  p=self.selected()
+  if not p:return
+  d=filedialog.askdirectory(title="Copy to")
+  if d:
+   try:shutil.copytree(p,Path(d)/p.name) if p.is_dir() else shutil.copy2(p,d);self.open(self.path)
+   except Exception as e:messagebox.showerror("Copy failed",str(e))
+ def move(self):
+  p=self.selected()
+  if not p:return
+  d=filedialog.askdirectory(title="Move to")
+  if d:
+   try:shutil.move(str(p),d);self.open(self.path)
+   except Exception as e:messagebox.showerror("Move failed",str(e))
+ def delete(self):
+  p=self.selected()
+  if p and messagebox.askyesno("Confirm delete",f"Permanently delete {p.name}?"):
+   try:shutil.rmtree(p) if p.is_dir() else p.unlink();self.open(self.path)
+   except Exception as e:messagebox.showerror("Delete failed",str(e))
+if __name__=="__main__":Files(tk.Tk()).r.mainloop()

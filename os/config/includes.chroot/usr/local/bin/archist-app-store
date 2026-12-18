@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""ARCHIST Store: a small, transparent APT/Flatpak frontend."""
+import tkinter as tk
+from tkinter import ttk, messagebox
+import shutil, subprocess, threading
+
+CATALOG = [
+ ("Firefox ESR","firefox-esr","org.mozilla.firefox","Internet"),
+ ("VLC Media Player","vlc","org.videolan.VLC","Multimedia"),
+ ("GIMP Image Editor","gimp","org.gimp.GIMP","Graphics"),
+ ("Krita Digital Painting","krita","org.kde.krita","Graphics"),
+ ("Blender 3D","blender","org.blender.Blender","Graphics"),
+ ("LibreOffice","libreoffice","org.libreoffice.LibreOffice","Office"),
+ ("Audacity","audacity","org.audacityteam.Audacity","Multimedia"),
+ ("OBS Studio","obs-studio","com.obsproject.Studio","Multimedia"),
+ ("Inkscape","inkscape","org.inkscape.Inkscape","Graphics"),
+ ("Steam","steam-installer","com.valvesoftware.Steam","Gaming"),
+ ("Kdenlive","kdenlive","org.kde.kdenlive","Multimedia"),
+ ("KeePassXC","keepassxc","org.keepassxc.KeePassXC","Security"),
+]
+class Store:
+ def __init__(self, root):
+  self.root=root; root.title("ARCHIST Store"); root.geometry("900x620"); root.minsize(720,480); root.configure(bg="#111827")
+  style=ttk.Style(); style.theme_use("clam"); style.configure("Treeview",background="#1f2937",foreground="white",fieldbackground="#1f2937",rowheight=34); style.configure("Treeview.Heading",background="#263449",foreground="white")
+  top=tk.Frame(root,bg="#111827",padx=22,pady=18); top.pack(fill="x")
+  tk.Label(top,text="ARCHIST STORE",font=("Segoe UI",22,"bold"),fg="white",bg="#111827").pack(anchor="w")
+  tk.Label(top,text="Discover applications from Debian and Flathub",fg="#9ca3af",bg="#111827").pack(anchor="w")
+  self.search=tk.StringVar(); e=tk.Entry(root,textvariable=self.search,font=("Segoe UI",12),bg="#1f2937",fg="white",insertbackground="white",relief="flat"); e.pack(fill="x",padx=22,pady=(0,12)); e.insert(0,"Search applications…"); e.bind("<KeyRelease>",lambda _:self.populate())
+  self.tree=ttk.Treeview(root,columns=("category","apt","flatpak"),show="headings"); 
+  for col,label in [("category","Category"),("apt","Debian package"),("flatpak","Flathub ID")]: self.tree.heading(col,text=label)
+  self.tree.column("category",width=130); self.tree.column("apt",width=180); self.tree.column("flatpak",width=260); self.tree.pack(fill="both",expand=True,padx=22)
+  self.names={}
+  self.tree.bind("<<TreeviewSelect>>",self.select)
+  bar=tk.Frame(root,bg="#111827",padx=22,pady=14); bar.pack(fill="x")
+  self.status=tk.StringVar(value="Select an app to install it."); tk.Label(bar,textvariable=self.status,fg="#cbd5e1",bg="#111827").pack(side="left")
+  tk.Button(bar,text="Install APT",command=lambda:self.action("apt"),bg="#2563eb",fg="white",relief="flat",padx=14,pady=8).pack(side="right",padx=4)
+  tk.Button(bar,text="Install Flatpak",command=lambda:self.action("flatpak"),bg="#0f766e",fg="white",relief="flat",padx=14,pady=8).pack(side="right",padx=4)
+  self.populate()
+ def populate(self):
+  self.tree.delete(*self.tree.get_children()); q=self.search.get().lower()
+  for name,apt,fp,cat in CATALOG:
+   if q and q not in " ".join((name,apt,fp,cat)).lower(): continue
+   iid=self.tree.insert("", "end",values=(cat,apt,fp)); self.names[iid]=(name,apt,fp)
+ def select(self,_=None):
+  s=self.tree.selection()
+  if s:self.status.set("Selected: "+self.names[s[0]][0])
+ def action(self,kind):
+  s=self.tree.selection()
+  if not s: messagebox.showinfo("ARCHIST Store","Select an application first."); return
+  name,apt,fp=self.names[s[0]]
+  if not messagebox.askyesno("Confirm installation",f"Install {name} using {kind.upper()}?"): return
+  cmd=["pkexec","apt-get","install","-y",apt] if kind=="apt" else ["flatpak","install","--user","-y","flathub",fp]
+  if kind=="flatpak" and not shutil.which("flatpak"): messagebox.showerror("Unavailable","Flatpak is not installed."); return
+  self.status.set("Installing "+name+"…")
+  def work():
+   try:
+    p=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=3600)
+    self.root.after(0,lambda:self.status.set(("Installed: " if p.returncode==0 else "Install failed: ")+name))
+    if p.returncode: self.root.after(0,lambda:messagebox.showerror("Install failed",p.stdout[-2500:]))
+   except Exception as ex:self.root.after(0,lambda:messagebox.showerror("ARCHIST Store",str(ex)))
+  threading.Thread(target=work,daemon=True).start()
+if __name__=="__main__": Store(tk.Tk()).root.mainloop()

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Store
+Exec=archist-app-store
+Icon=system-software-install
+Terminal=false

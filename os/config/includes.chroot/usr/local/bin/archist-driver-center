@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+"""ARCHIST Driver Center: diagnostics and firmware updates, not a proprietary driver installer."""
+import tkinter as tk, subprocess, shutil, threading
+r=tk.Tk();r.title("ARCHIST Driver Center");r.geometry("820x560");r.configure(bg="#111827")
+tk.Label(r,text="ARCHIST DRIVER CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=22,pady=18)
+tk.Label(r,text="Hardware inventory, firmware status and driver troubleshooting.",fg="#9ca3af",bg="#111827").pack(anchor="w",padx=22)
+out=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat");out.pack(fill="both",expand=True,padx=22,pady=16)
+def show(cmd):
+ out.insert("end","$ "+" ".join(cmd)+"\n")
+ try:
+  p=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180);out.insert("end",p.stdout+"\n")
+ except Exception as e:out.insert("end",str(e)+"\n")
+def fw():
+ if shutil.which("fwupdmgr"):show(["fwupdmgr","get-devices"]);show(["fwupdmgr","get-updates"])
+ else:show(["sh","-c","echo fwupd is not installed"])
+def scan():
+ for c in [["lspci","-nnk"],["lsusb"],["rfkill","list"],["inxi","-Fxxx"]]:
+  if shutil.which(c[0]):show(c)
+bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=22,pady=12)
+tk.Button(bar,text="Scan Hardware",command=lambda:threading.Thread(target=scan,daemon=True).start(),bg="#263449",fg="white",relief="flat",padx=12,pady=8).pack(side="left",padx=4)
+tk.Button(bar,text="Check Firmware",command=lambda:threading.Thread(target=fw,daemon=True).start(),bg="#2563eb",fg="white",relief="flat",padx=12,pady=8).pack(side="left",padx=4)
+r.mainloop()

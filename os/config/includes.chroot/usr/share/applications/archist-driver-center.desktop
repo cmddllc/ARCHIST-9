@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Driver Center
+Comment=Hardware inventory and firmware status
+Exec=archist-driver-center
+Icon=preferences-devices
+Categories=System;HardwareSettings;
+Terminal=false

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Files
+Comment=Browse and manage files
+Exec=archist-files
+Icon=system-file-manager
+Categories=System;FileTools;
+Terminal=false

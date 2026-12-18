@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Update Center
+Exec=archist-update-center
+Icon=system-software-update
+Terminal=false

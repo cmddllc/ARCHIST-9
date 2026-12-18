@@ -1,0 +1,22 @@
+#!/usr/bin/python3
+"""ARCHIST Update Center using Debian APT."""
+import tkinter as tk, subprocess, threading
+from tkinter import messagebox
+r=tk.Tk();r.title("ARCHIST Update Center");r.geometry("720x500");r.configure(bg="#111827")
+tk.Label(r,text="ARCHIST UPDATE CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=22,pady=18)
+out=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat");out.pack(fill="both",expand=True,padx=22)
+def task(cmd):
+ out.insert("end","$ "+" ".join(cmd)+"\n");out.see("end")
+ try:
+  p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+  for line in p.stdout: r.after(0,lambda s=line: (out.insert("end",s),out.see("end")))
+  code=p.wait();r.after(0,lambda:out.insert("end",f"\nFinished with exit code {code}\n"))
+ except Exception as e:r.after(0,lambda:out.insert("end",str(e)+"\n"))
+def go(upgrade):
+ cmd=["pkexec","apt-get","update"] if not upgrade else ["pkexec","apt-get","full-upgrade"]
+ if upgrade and not messagebox.askyesno("Confirm update","Install all available system updates now?"):return
+ threading.Thread(target=task,args=(cmd,),daemon=True).start()
+bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=22,pady=14)
+tk.Button(bar,text="Check for Updates",command=lambda:go(False),bg="#2563eb",fg="white",relief="flat",padx=14,pady=8).pack(side="left",padx=5)
+tk.Button(bar,text="Install Updates",command=lambda:go(True),bg="#0f766e",fg="white",relief="flat",padx=14,pady=8).pack(side="left",padx=5)
+r.mainloop()

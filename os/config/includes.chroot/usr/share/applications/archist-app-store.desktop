@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=ARCHIST App Store
-Comment=Browse and install applications
-Exec=plasma-discover
-Icon=plasma-discover
-Terminal=false
+Name=ARCHIST Store
+Comment=Discover and install Debian and Flathub applications
+Exec=archist-app-store
+Icon=system-software-install
 Categories=System;PackageManager;
+Terminal=false
