@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Hub
+GenericName=Desktop Dashboard
+Comment=ARCHIST desktop dashboard, applications and quick settings
+Exec=archist-hub
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

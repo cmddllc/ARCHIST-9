@@ -1,0 +1,293 @@
+#!/usr/bin/python3
+"""ARCHIST Hub: ARCHIST's integrated desktop dashboard and quick-settings companion."""
+import configparser
+import shutil
+import subprocess
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox
+
+BG = "#101827"
+SURFACE = "#182438"
+CARD = "#202f46"
+CARD_HOVER = "#2b3d58"
+ACCENT = "#438cf5"
+FG = "#f4f7fc"
+MUTED = "#a7b6ca"
+BORDER = "#30445f"
+
+
+def command_output(args, timeout=3):
+    try:
+        result = subprocess.run(args, text=True, capture_output=True, timeout=timeout, check=False)
+        return result.stdout.strip(), result.returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return "", 127
+
+
+def launch(args, parent=None):
+    try:
+        subprocess.Popen(args, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        if parent:
+            messagebox.showerror("ARCHIST Hub", str(exc), parent=parent)
+
+
+class ArchistHub:
+    def __init__(self, root):
+        self.root = root
+        self.apps = self.load_apps()
+        self.page = "Home"
+        root.title("ARCHIST Hub")
+        root.geometry("1020x700")
+        root.minsize(820, 580)
+        root.configure(bg=BG)
+        self.build()
+        self.show_page("Home")
+
+    def load_apps(self):
+        apps, seen = [], set()
+        for directory in (Path("/usr/share/applications"), Path.home() / ".local/share/applications"):
+            if not directory.exists():
+                continue
+            for file in directory.glob("*.desktop"):
+                if file.name in seen:
+                    continue
+                seen.add(file.name)
+                parser = configparser.ConfigParser(interpolation=None, strict=False)
+                try:
+                    parser.read(file, encoding="utf-8")
+                    item = parser["Desktop Entry"]
+                    if item.get("Type", "Application") != "Application":
+                        continue
+                    if item.getboolean("NoDisplay", fallback=False) or item.getboolean("Hidden", fallback=False):
+                        continue
+                    name, command = item.get("Name", "").strip(), item.get("Exec", "").strip()
+                    if name and command:
+                        apps.append((name, command))
+                except (KeyError, ValueError, OSError):
+                    continue
+        return sorted(apps, key=lambda entry: entry[0].casefold())
+
+    def build(self):
+        sidebar = tk.Frame(self.root, bg="#0c1422", width=205)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+        tk.Label(sidebar, text="ARCHIST", bg="#0c1422", fg=FG,
+                 font=("Noto Sans", 23, "bold")).pack(anchor="w", padx=22, pady=(25, 2))
+        tk.Label(sidebar, text="DESKTOP HUB", bg="#0c1422", fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w", padx=24, pady=(0, 28))
+        self.nav = {}
+        for page, glyph in (("Home", "⌂"), ("Applications", "▦"), ("Quick Settings", "◉")):
+            button = tk.Button(sidebar, text=f"  {glyph}   {page}", anchor="w",
+                               command=lambda value=page: self.show_page(value),
+                               bg="#0c1422", fg=MUTED, activebackground=CARD,
+                               activeforeground=FG, relief="flat", padx=14, pady=13,
+                               font=("Noto Sans", 10), cursor="hand2")
+            button.pack(fill="x", padx=12, pady=3)
+            self.nav[page] = button
+        tk.Frame(sidebar, bg=BORDER, height=1).pack(fill="x", padx=18, pady=18)
+        for label, cmd in (("System Settings", ["systemsettings"]),
+                           ("Software Center", ["plasma-discover"]),
+                           ("File Manager", ["dolphin"])):
+            tk.Button(sidebar, text=label, command=lambda args=cmd: launch(args, self.root),
+                      bg="#0c1422", fg=MUTED, activebackground=CARD, activeforeground=FG,
+                      relief="flat", anchor="w", padx=24, pady=10,
+                      font=("Noto Sans", 9), cursor="hand2").pack(fill="x")
+        tk.Label(sidebar, text="ARCHIST OS  •  Alpha", bg="#0c1422", fg=MUTED,
+                 font=("Noto Sans", 8)).pack(side="bottom", anchor="w", padx=22, pady=20)
+
+        self.content = tk.Frame(self.root, bg=BG, padx=30, pady=25)
+        self.content.pack(side="left", fill="both", expand=True)
+
+    def clear(self):
+        for child in self.content.winfo_children():
+            child.destroy()
+
+    def heading(self, title, subtitle):
+        tk.Label(self.content, text=title, bg=BG, fg=FG,
+                 font=("Noto Sans", 24, "bold")).pack(anchor="w")
+        tk.Label(self.content, text=subtitle, bg=BG, fg=MUTED,
+                 font=("Noto Sans", 10)).pack(anchor="w", pady=(4, 20))
+
+    def show_page(self, page):
+        self.page = page
+        for name, button in self.nav.items():
+            selected = name == page
+            button.configure(bg=CARD if selected else "#0c1422",
+                             fg=FG if selected else MUTED)
+        self.clear()
+        if page == "Home":
+            self.home_page()
+        elif page == "Applications":
+            self.applications_page()
+        else:
+            self.quick_settings_page()
+
+    def card(self, parent, title, value, row, column, action=None):
+        frame = tk.Frame(parent, bg=SURFACE, highlightthickness=1,
+                         highlightbackground=BORDER, padx=16, pady=14)
+        frame.grid(row=row, column=column, sticky="nsew", padx=6, pady=6)
+        tk.Label(frame, text=title.upper(), bg=SURFACE, fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w")
+        tk.Label(frame, text=value, bg=SURFACE, fg=FG,
+                 font=("Noto Sans", 11, "bold"), wraplength=330,
+                 justify="left").pack(anchor="w", pady=(7, 0))
+        if action:
+            tk.Button(frame, text="Open  ↗", command=action, bg=CARD, fg=FG,
+                      activebackground=ACCENT, activeforeground="white",
+                      relief="flat", padx=12, pady=6, cursor="hand2").pack(anchor="w", pady=(12, 0))
+        return frame
+
+    def home_page(self):
+        self.heading("Good to see you.", "Your ARCHIST workspace at a glance.")
+        grid = tk.Frame(self.content, bg=BG)
+        grid.pack(fill="x")
+        for col in range(2):
+            grid.grid_columnconfigure(col, weight=1, uniform="overview")
+        try:
+            import platform
+            os_name = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
+            kernel = platform.release()
+        except (OSError, AttributeError):
+            os_name, kernel = "Linux", "Unavailable"
+        memory = "Unavailable"
+        try:
+            values = {}
+            with open("/proc/meminfo", encoding="utf-8") as stream:
+                for line in stream:
+                    if ":" in line:
+                        key, value = line.split(":", 1)
+                        values[key] = int(value.split()[0])
+            memory = f"{values.get('MemTotal', 0) // 1024 // 1024} GB total"
+        except (OSError, ValueError, IndexError):
+            pass
+        disk = shutil.disk_usage("/")
+        disk_value = f"{disk.free / (1024 ** 3):.1f} GB free of {disk.total / (1024 ** 3):.1f} GB"
+        self.card(grid, "Operating system", os_name, 0, 0)
+        self.card(grid, "Kernel", kernel, 0, 1)
+        self.card(grid, "Memory", memory, 1, 0)
+        self.card(grid, "Storage", disk_value, 1, 1)
+        tk.Label(self.content, text="Get things done", bg=BG, fg=FG,
+                 font=("Noto Sans", 14, "bold")).pack(anchor="w", pady=(24, 10))
+        actions = tk.Frame(self.content, bg=BG)
+        actions.pack(fill="x")
+        for label, command in (("Browse applications", lambda: self.show_page("Applications")),
+                               ("Quick settings", lambda: self.show_page("Quick Settings")),
+                               ("Personalize desktop", lambda: launch(["systemsettings"], self.root)),
+                               ("Discover software", lambda: launch(["plasma-discover"], self.root))):
+            tk.Button(actions, text=label, command=command, bg=CARD, fg=FG,
+                      activebackground=ACCENT, activeforeground="white",
+                      relief="flat", padx=16, pady=13, cursor="hand2").pack(side="left", padx=(0, 8))
+
+    def applications_page(self):
+        self.heading("Applications", "Search and launch installed desktop applications.")
+        search = tk.Entry(self.content, bg=SURFACE, fg=FG, insertbackground=FG,
+                          relief="flat", font=("Noto Sans", 12))
+        search.pack(fill="x", ipady=11, pady=(0, 12))
+        area = tk.Frame(self.content, bg=SURFACE)
+        area.pack(fill="both", expand=True)
+        listing = tk.Listbox(area, bg=SURFACE, fg=FG, selectbackground=ACCENT,
+                             selectforeground="white", relief="flat",
+                             font=("Noto Sans", 11), activestyle="none")
+        scroll = tk.Scrollbar(area, command=listing.yview)
+        listing.configure(yscrollcommand=scroll.set)
+        listing.pack(side="left", fill="both", expand=True, padx=10, pady=10)
+        scroll.pack(side="right", fill="y")
+        visible = []
+
+        def refresh(*_):
+            visible.clear()
+            listing.delete(0, "end")
+            query = search.get().casefold().strip()
+            for name, command in self.apps:
+                if not query or query in name.casefold():
+                    visible.append((name, command))
+                    listing.insert("end", "   " + name)
+        def open_selected(_event=None):
+            selected = listing.curselection()
+            if not selected:
+                return
+            import shlex
+            args = [part for part in shlex.split(visible[selected[0]][1])
+                    if not (part.startswith("%") and len(part) == 2)]
+            if args:
+                launch(args, self.root)
+        search.bind("<KeyRelease>", refresh)
+        listing.bind("<Double-Button-1>", open_selected)
+        listing.bind("<Return>", open_selected)
+        refresh()
+        tk.Label(self.content, text=f"{len(self.apps)} installed launch entries detected",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 8)).pack(anchor="w", pady=(8, 0))
+
+    def quick_settings_page(self):
+        self.heading("Quick Settings", "Shortcuts and safe controls for supported system services.")
+        grid = tk.Frame(self.content, bg=BG)
+        grid.pack(fill="x")
+        for col in range(2):
+            grid.grid_columnconfigure(col, weight=1, uniform="settings")
+        self.card(grid, "Wi-Fi", self.wifi_state(), 0, 0,
+                  action=lambda: self.toggle_wifi())
+        self.card(grid, "Bluetooth", self.bluetooth_state(), 0, 1,
+                  action=lambda: self.toggle_bluetooth())
+        self.card(grid, "Audio", self.audio_state(), 1, 0,
+                  action=lambda: launch(["pavucontrol"], self.root) if shutil.which("pavucontrol")
+                  else launch(["systemsettings"], self.root))
+        self.card(grid, "Display brightness", self.brightness_state(), 1, 1,
+                  action=lambda: launch(["systemsettings"], self.root))
+        self.card(grid, "Network settings", "Manage connections and adapters", 2, 0,
+                  action=lambda: launch(["systemsettings"], self.root))
+        self.card(grid, "Power management", "Configure screen, sleep and battery behavior", 2, 1,
+                  action=lambda: launch(["systemsettings"], self.root))
+        tk.Label(self.content,
+                 text="Some controls depend on hardware, permissions and installed command-line tools.",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 8)).pack(anchor="w", pady=(16, 0))
+
+    def wifi_state(self):
+        if not shutil.which("nmcli"):
+            return "NetworkManager tools unavailable"
+        output, code = command_output(["nmcli", "radio", "wifi"])
+        return "On" if code == 0 and output.lower() == "enabled" else "Off / unavailable"
+
+    def toggle_wifi(self):
+        current = self.wifi_state()
+        target = "off" if current == "On" else "on"
+        if shutil.which("nmcli"):
+            command_output(["nmcli", "radio", "wifi", target])
+        self.show_page("Quick Settings")
+
+    def bluetooth_state(self):
+        if not shutil.which("bluetoothctl"):
+            return "Bluetooth tools unavailable"
+        output, code = command_output(["bluetoothctl", "show"])
+        if code != 0:
+            return "Bluetooth adapter unavailable"
+        return "On" if "Powered: yes" in output else "Off"
+
+    def toggle_bluetooth(self):
+        if shutil.which("bluetoothctl"):
+            command_output(["bluetoothctl", "power", "off" if self.bluetooth_state() == "On" else "on"])
+        self.show_page("Quick Settings")
+
+    def audio_state(self):
+        if shutil.which("wpctl"):
+            output, code = command_output(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            if code == 0:
+                return output or "Audio device ready"
+        return "Open desktop audio settings"
+
+    def brightness_state(self):
+        if shutil.which("brightnessctl"):
+            output, code = command_output(["brightnessctl", "get"])
+            maximum, _ = command_output(["brightnessctl", "max"])
+            try:
+                return f"{int(output) * 100 // int(maximum)}% brightness"
+            except (ValueError, ZeroDivisionError):
+                pass
+        return "Use display settings"
+
+if __name__ == "__main__":
+    app = tk.Tk()
+    ArchistHub(app)
+    app.mainloop()
