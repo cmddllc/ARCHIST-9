@@ -1,109 +1,142 @@
 #!/usr/bin/python3
-"""ARCHIST Control Center: lightweight desktop settings and maintenance hub."""
+"""ARCHIST Control Center — system overview and desktop settings hub."""
+import os
 import platform
 import shutil
 import subprocess
 import tkinter as tk
-from tkinter import messagebox, scrolledtext
+from tkinter import messagebox
 
-BG = "#101827"
-PANEL = "#1b2738"
-FG = "#f4f7fb"
-MUTED = "#a8b6c9"
-BLUE = "#2785e8"
+BG = "#111827"
+SURFACE = "#182235"
+CARD = "#202d42"
+ACCENT = "#3987f5"
+FG = "#f4f7fc"
+MUTED = "#a8b6ca"
+BORDER = "#30415a"
 
-def run_output(command):
+
+def launch(command, label, parent):
+    if not shutil.which(command[0]):
+        messagebox.showwarning("ARCHIST Control Center", f"{label} is not installed.", parent=parent)
+        return
     try:
-        result = subprocess.run(command, text=True, capture_output=True, timeout=20, check=False)
-        return (result.stdout + result.stderr).strip() or f"Command exited with status {result.returncode}."
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return str(exc)
+        subprocess.Popen(command, start_new_session=True)
+    except OSError as exc:
+        messagebox.showerror("ARCHIST Control Center", f"Could not open {label}:\n{exc}", parent=parent)
+
+
+def system_snapshot():
+    release = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
+    memory = "Unavailable"
+    try:
+        values = {}
+        with open("/proc/meminfo", encoding="utf-8") as stream:
+            for line in stream:
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    values[key] = int(value.split()[0])
+        total = values.get("MemTotal", 0) // 1024
+        available = values.get("MemAvailable", 0) // 1024
+        memory = f"{(total-available)/1024:.1f} GB used  •  {total/1024:.1f} GB total"
+    except (OSError, ValueError, IndexError):
+        pass
+    disk = shutil.disk_usage("/")
+    disk_text = f"{disk.used / (1024**3):.1f} GB used  •  {disk.total / (1024**3):.1f} GB total"
+    try:
+        with open("/proc/uptime", encoding="utf-8") as stream:
+            seconds = int(float(stream.read().split()[0]))
+        uptime = f"{seconds // 86400}d {(seconds % 86400) // 3600}h {(seconds % 3600) // 60}m"
+    except (OSError, ValueError, IndexError):
+        uptime = "Unavailable"
+    return [
+        ("OPERATING SYSTEM", release),
+        ("KERNEL", platform.release()),
+        ("MEMORY", memory),
+        ("STORAGE", disk_text),
+        ("UPTIME", uptime),
+        ("DESKTOP", os.environ.get("XDG_CURRENT_DESKTOP", "KDE Plasma")),
+    ]
+
 
 class ControlCenter:
     def __init__(self, root):
         self.root = root
         root.title("ARCHIST Control Center")
-        root.geometry("760x620")
-        root.minsize(620, 500)
+        root.geometry("900x680")
+        root.minsize(720, 560)
         root.configure(bg=BG)
-        tk.Label(root, text="ARCHIST", bg=BG, fg=FG,
-                 font=("Noto Sans", 25, "bold")).pack(anchor="w", padx=28, pady=(22, 0))
-        tk.Label(root, text="Control Center  •  System, apps and maintenance",
-                 bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", padx=30, pady=(0, 18))
-        self.summary = tk.Frame(root, bg=PANEL, padx=18, pady=14)
-        self.summary.pack(fill="x", padx=24)
-        self.refresh_summary()
-        body = tk.Frame(root, bg=BG, padx=24, pady=18)
+        self.build()
+        self.refresh()
+
+    def build(self):
+        header = tk.Frame(self.root, bg=BG, padx=30, pady=24)
+        header.pack(fill="x")
+        tk.Label(header, text="ARCHIST", bg=BG, fg=FG,
+                 font=("Noto Sans", 26, "bold")).pack(anchor="w")
+        tk.Label(header, text="CONTROL CENTER   /   Your system, in one place",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 9, "bold")).pack(anchor="w", pady=(3, 0))
+
+        body = tk.Frame(self.root, bg=BG, padx=28)
         body.pack(fill="both", expand=True)
-        sections = [
-            ("Personalize", [
-                ("Display & desktop settings", ["systemsettings"]),
-                ("Install applications", ["plasma-discover"]),
-                ("File manager", ["dolphin"]),
-            ]),
-            ("System maintenance", [
-                ("Hardware diagnostics", ["konsole", "-e", "archist-diagnostics"]),
-                ("Check compatibility", ["archist-compatibility", "status"]),
-                ("System information", ["konsole", "-e", "archist-system-info"]),
-                ("Install updates", ["konsole", "-e", "archist-update"]),
-                ("Firewall status", ["konsole", "-e", "bash", "-lc", "sudo ufw status verbose; echo; read -r -p 'Press Enter to close...'"]),
-            ]),
-        ]
-        for title, actions in sections:
-            tk.Label(body, text=title, bg=BG, fg=FG,
-                     font=("Noto Sans", 12, "bold")).pack(anchor="w", pady=(4, 8))
-            grid = tk.Frame(body, bg=BG)
-            grid.pack(fill="x", pady=(0, 12))
-            for index, (label, command) in enumerate(actions):
-                button = tk.Button(grid, text=label, anchor="w", command=lambda c=command, n=label: self.launch(c, n),
-                                   bg=PANEL, fg=FG, activebackground=BLUE, activeforeground="white",
-                                   relief="flat", padx=14, pady=12, font=("Noto Sans", 9))
-                button.grid(row=index // 2, column=index % 2, sticky="ew", padx=(0, 8), pady=4)
-            grid.columnconfigure(0, weight=1)
-            grid.columnconfigure(1, weight=1)
-        footer = tk.Frame(root, bg=BG, padx=24, pady=12)
-        footer.pack(fill="x")
-        tk.Button(footer, text="Refresh system info", command=self.refresh_summary,
-                  bg=PANEL, fg=FG, relief="flat", padx=14, pady=9).pack(side="left")
-        tk.Button(footer, text="Close", command=root.destroy,
-                  bg=BLUE, fg="white", relief="flat", padx=18, pady=9).pack(side="right")
+        tk.Label(body, text="System overview", bg=BG, fg=FG,
+                 font=("Noto Sans", 14, "bold")).pack(anchor="w", pady=(0, 10))
+        self.overview = tk.Frame(body, bg=BG)
+        self.overview.pack(fill="x")
+        for col in range(2):
+            self.overview.grid_columnconfigure(col, weight=1, uniform="overview")
 
-    def refresh_summary(self):
-        for child in self.summary.winfo_children():
+        tk.Label(body, text="Quick actions", bg=BG, fg=FG,
+                 font=("Noto Sans", 14, "bold")).pack(anchor="w", pady=(22, 10))
+        actions = [
+            ("Display & personalization", "systemsettings"),
+            ("Applications & software", "plasma-discover"),
+            ("Files & storage", "dolphin"),
+            ("System monitor", "plasma-systemmonitor"),
+            ("Hardware diagnostics", "archist-diagnostics"),
+            ("Compatibility center", "archist-compatibility"),
+            ("System information", "archist-system-info"),
+            ("Software updates", "archist-update"),
+        ]
+        grid = tk.Frame(body, bg=BG)
+        grid.pack(fill="x")
+        for index, (label, command) in enumerate(actions):
+            button = tk.Button(grid, text=label + "   ↗",
+                               command=lambda cmd=command, name=label: launch([cmd], name, self.root),
+                               bg=CARD, fg=FG, activebackground=ACCENT, activeforeground="white",
+                               relief="flat", anchor="w", padx=16, pady=14,
+                               font=("Noto Sans", 9), cursor="hand2")
+            button.grid(row=index // 2, column=index % 2, sticky="ew", padx=5, pady=5)
+            grid.grid_columnconfigure(index % 2, weight=1, uniform="actions")
+
+        footer = tk.Frame(self.root, bg="#0d1421", padx=28, pady=14)
+        footer.pack(fill="x", side="bottom")
+        self.status = tk.Label(footer, text="System information", bg="#0d1421", fg=MUTED,
+                               font=("Noto Sans", 9))
+        self.status.pack(side="left")
+        tk.Button(footer, text="Refresh", command=self.refresh, bg=CARD, fg=FG,
+                  activebackground=ACCENT, activeforeground="white", relief="flat",
+                  padx=16, pady=8, cursor="hand2").pack(side="right", padx=(8, 0))
+        tk.Button(footer, text="Close", command=self.root.destroy, bg=ACCENT, fg="white",
+                  activebackground="#2e73d1", activeforeground="white", relief="flat",
+                  padx=18, pady=8, cursor="hand2").pack(side="right")
+
+    def refresh(self):
+        for child in self.overview.winfo_children():
             child.destroy()
-        try:
-            with open("/proc/meminfo", encoding="utf-8") as stream:
-                values = {line.split(":")[0]: int(line.split()[1]) for line in stream if ":" in line}
-            total = values.get("MemTotal", 0) // 1024
-            available = values.get("MemAvailable", 0) // 1024
-            memory = f"{(total-available)//1024:.1f} / {total//1024:.1f} GB used"
-        except (OSError, ValueError, IndexError):
-            memory = "Unavailable"
-        disk = shutil.disk_usage("/")
-        disk_text = f"{disk.used // (1024**3)} / {disk.total // (1024**3)} GB used"
-        release = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
-        rows = [
-            ("Operating system", release),
-            ("Kernel", platform.release()),
-            ("Memory", memory),
-            ("Root disk", disk_text),
-            ("Desktop session", __import__("os").environ.get("XDG_CURRENT_DESKTOP", "KDE Plasma")),
-        ]
-        for label, value in rows:
-            line = tk.Frame(self.summary, bg=PANEL)
-            line.pack(fill="x", pady=2)
-            tk.Label(line, text=label, bg=PANEL, fg=MUTED,
-                     font=("Noto Sans", 9), width=19, anchor="w").pack(side="left")
-            tk.Label(line, text=value, bg=PANEL, fg=FG,
-                     font=("Noto Sans", 9), anchor="w").pack(side="left", fill="x", expand=True)
+        for index, (label, value) in enumerate(system_snapshot()):
+            card = tk.Frame(self.overview, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER,
+                            padx=16, pady=13)
+            card.grid(row=index // 2, column=index % 2, sticky="nsew", padx=5, pady=5)
+            tk.Label(card, text=label, bg=SURFACE, fg=MUTED,
+                     font=("Noto Sans", 8, "bold")).pack(anchor="w")
+            tk.Label(card, text=value, bg=SURFACE, fg=FG, anchor="w",
+                     justify="left", wraplength=340,
+                     font=("Noto Sans", 10)).pack(anchor="w", pady=(5, 0))
+        self.status.configure(text="System information refreshed")
 
-    def launch(self, command, label):
-        try:
-            subprocess.Popen(command, start_new_session=True)
-        except OSError as exc:
-            messagebox.showerror("ARCHIST Control Center", f"Could not open {label}:\n{exc}")
 
 if __name__ == "__main__":
-    window = tk.Tk()
-    ControlCenter(window)
-    window.mainloop()
+    app = tk.Tk()
+    ControlCenter(app)
+    app.mainloop()

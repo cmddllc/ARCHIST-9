@@ -1,50 +1,78 @@
 #!/usr/bin/python3
-"""Small first-run information window for ARCHIST alpha."""
+"""ARCHIST Welcome — first-run guide and quick setup entry point."""
+import shutil
 import subprocess
 import tkinter as tk
 from tkinter import messagebox
 
-BG, FG, MUTED, BLUE = "#101827", "#f4f7fb", "#a8b6c9", "#2785e8"
+BG = "#111827"
+SURFACE = "#182235"
+CARD = "#202d42"
+ACCENT = "#3987f5"
+FG = "#f4f7fc"
+MUTED = "#a8b6ca"
+
 
 class Welcome:
     def __init__(self, root):
         self.root = root
         root.title("Welcome to ARCHIST OS")
-        root.geometry("650x510")
-        root.minsize(560, 440)
+        root.geometry("760x610")
+        root.minsize(640, 520)
         root.configure(bg=BG)
-        tk.Label(root, text="ARCHIST", bg=BG, fg=FG,
-                 font=("Noto Sans", 28, "bold")).pack(anchor="w", padx=28, pady=(24, 0))
-        tk.Label(root, text="A familiar desktop. An open Linux foundation.",
-                 bg=BG, fg=MUTED, font=("Noto Sans", 11)).pack(anchor="w", padx=30, pady=(2, 18))
-        panel = tk.Frame(root, bg="#1b2738", padx=20, pady=18)
-        panel.pack(fill="both", expand=True, padx=24, pady=8)
-        paragraphs = [
-            ("Welcome", "ARCHIST OS is an independent desktop experience built on an open-source Linux foundation (Debian 13 + KDE Plasma). Linux applications are the primary native experience."),
-            ("Windows apps", "Wine is included for compatibility. Not every EXE or MSI works, and some apps need extra configuration."),
-            ("Android apps", "Waydroid is optional and depends on kernel binder support, graphics drivers and your desktop session."),
-            ("Gaming", "Steam/Proton is optional. A capable GPU and additional RAM are recommended."),
-            ("Before installing", "This is alpha software. Test in VirtualBox first. Disk partitioning can erase data; back up important files."),
+
+        header = tk.Frame(root, bg=BG, padx=32, pady=28)
+        header.pack(fill="x")
+        tk.Label(header, text="Welcome to", bg=BG, fg=MUTED,
+                 font=("Noto Sans", 11)).pack(anchor="w")
+        tk.Label(header, text="ARCHIST", bg=BG, fg=FG,
+                 font=("Noto Sans", 32, "bold")).pack(anchor="w")
+        tk.Label(header, text="A familiar desktop. An open Linux foundation.",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 11)).pack(anchor="w", pady=(3, 0))
+
+        content = tk.Frame(root, bg=BG, padx=28)
+        content.pack(fill="both", expand=True)
+        cards = [
+            ("01  PERSONALIZE", "Make the desktop yours",
+             "Open system settings to adjust display, appearance, keyboard, network and user preferences."),
+            ("02  DISCOVER", "Find your applications",
+             "Use ARCHIST Start to search installed apps, or open Discover to install software from configured sources."),
+            ("03  COMPATIBILITY", "Run more of your software",
+             "Linux apps are native. Wine can run some Windows programs; Android and gaming support depend on drivers and setup."),
+            ("04  IMPORTANT", "Alpha release",
+             "Some features are experimental. Test in a virtual machine first and back up important files before changing partitions."),
         ]
-        for title, body in paragraphs:
-            tk.Label(panel, text=title, bg="#1b2738", fg=FG,
-                     font=("Noto Sans", 11, "bold")).pack(anchor="w", pady=(5, 1))
-            tk.Label(panel, text=body, bg="#1b2738", fg=MUTED,
-                     font=("Noto Sans", 9), wraplength=540, justify="left").pack(anchor="w")
-        buttons = tk.Frame(root, bg=BG)
-        buttons.pack(fill="x", padx=24, pady=18)
-        tk.Button(buttons, text="Open Settings", command=lambda: self.launch("systemsettings"),
-                  bg="#26364c", fg=FG, relief="flat", padx=14, pady=9).pack(side="left", padx=(0, 8))
-        tk.Button(buttons, text="Open App Store", command=lambda: self.launch("plasma-discover"),
-                  bg="#26364c", fg=FG, relief="flat", padx=14, pady=9).pack(side="left")
-        tk.Button(buttons, text="Get Started", command=root.destroy,
-                  bg=BLUE, fg="white", relief="flat", padx=18, pady=9).pack(side="right")
+        for title, heading, description in cards:
+            card = tk.Frame(content, bg=CARD, padx=18, pady=12)
+            card.pack(fill="x", pady=5)
+            tk.Label(card, text=title, bg=CARD, fg=ACCENT,
+                     font=("Noto Sans", 8, "bold")).pack(anchor="w")
+            tk.Label(card, text=heading, bg=CARD, fg=FG,
+                     font=("Noto Sans", 11, "bold")).pack(anchor="w", pady=(3, 1))
+            tk.Label(card, text=description, bg=CARD, fg=MUTED, justify="left",
+                     wraplength=650, font=("Noto Sans", 9)).pack(anchor="w")
+
+        footer = tk.Frame(root, bg=BG, padx=28, pady=20)
+        footer.pack(fill="x")
+        tk.Button(footer, text="Settings", command=lambda: self.launch("systemsettings"),
+                  bg=CARD, fg=FG, activebackground=ACCENT, activeforeground="white",
+                  relief="flat", padx=16, pady=10, cursor="hand2").pack(side="left")
+        tk.Button(footer, text="Discover apps", command=lambda: self.launch("plasma-discover"),
+                  bg=CARD, fg=FG, activebackground=ACCENT, activeforeground="white",
+                  relief="flat", padx=16, pady=10, cursor="hand2").pack(side="left", padx=8)
+        tk.Button(footer, text="Get started", command=root.destroy,
+                  bg=ACCENT, fg="white", activebackground="#2e73d1",
+                  relief="flat", padx=22, pady=10, cursor="hand2").pack(side="right")
 
     def launch(self, command):
+        if not shutil.which(command):
+            messagebox.showwarning("ARCHIST", f"{command} is not installed.", parent=self.root)
+            return
         try:
             subprocess.Popen([command], start_new_session=True)
         except OSError as exc:
-            messagebox.showerror("ARCHIST", str(exc))
+            messagebox.showerror("ARCHIST", str(exc), parent=self.root)
+
 
 if __name__ == "__main__":
     app = tk.Tk()
