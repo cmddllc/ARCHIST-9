@@ -1,0 +1,101 @@
+#!/usr/bin/python3
+"""ARCHIST Installer preflight and safe Calamares launcher."""
+import os
+import shutil
+import subprocess
+import tkinter as tk
+from tkinter import messagebox
+
+BG = "#101827"
+CARD = "#1c2940"
+FG = "#f4f7fc"
+MUTED = "#a9b8ce"
+BLUE = "#347ff0"
+GREEN = "#20a779"
+
+
+class Installer:
+    def __init__(self, root):
+        self.root = root
+        root.title("Install ARCHIST OS")
+        root.geometry("680x520")
+        root.minsize(560, 460)
+        root.configure(bg=BG)
+        head = tk.Frame(root, bg=BG, padx=30, pady=26)
+        head.pack(fill="x")
+        tk.Label(head, text="ARCHIST 9", bg=BG, fg=BLUE,
+                 font=("Noto Sans", 10, "bold")).pack(anchor="w")
+        tk.Label(head, text="Install ARCHIST OS", bg=BG, fg=FG,
+                 font=("Noto Sans", 25, "bold")).pack(anchor="w", pady=(5, 2))
+        tk.Label(head, text="Pre-installation checks", bg=BG, fg=MUTED,
+                 font=("Noto Sans", 11)).pack(anchor="w")
+        body = tk.Frame(root, bg=CARD, padx=22, pady=18)
+        body.pack(fill="both", expand=True, padx=26, pady=(0, 18))
+        self.status = tk.Label(body, text="", justify="left", anchor="nw",
+                               bg=CARD, fg=FG, font=("Noto Sans", 10),
+                               wraplength=580)
+        self.status.pack(fill="both", expand=True)
+        self.checks = self.preflight()
+        self.status.configure(text="\n".join(("✓  " if ok else "⚠  ") + label
+                                               for label, ok in self.checks))
+        foot = tk.Frame(root, bg=BG, padx=26, pady=18)
+        foot.pack(fill="x")
+        tk.Button(foot, text="Back to Live Desktop", command=root.destroy,
+                  bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left")
+        tk.Button(foot, text="Continue to Installer", command=self.launch,
+                  bg=BLUE, fg="white", activebackground="#2868c9",
+                  relief="flat", padx=18, pady=11).pack(side="right")
+
+    @staticmethod
+    def preflight():
+        checks = [
+            ("Calamares installer is available", bool(shutil.which("calamares") or
+                                                       shutil.which("calamares-install-debian"))),
+            ("Running from a graphical desktop", bool(os.environ.get("DISPLAY") or
+                                                       os.environ.get("WAYLAND_DISPLAY"))),
+            ("System architecture: " + os.uname().machine, os.uname().machine in
+             ("x86_64", "amd64")),
+        ]
+        return checks
+
+    def launch(self):
+        command = shutil.which("calamares") or shutil.which("calamares-install-debian")
+        if not command:
+            messagebox.showerror("Installer unavailable",
+                                 "Calamares was not found in this live system.",
+                                 parent=self.root)
+            return
+        if not all(ok for _, ok in self.checks):
+            if not messagebox.askyesno("Preflight warning",
+                    "One or more checks need attention. Try to open the installer anyway?",
+                    parent=self.root):
+                return
+        accepted = messagebox.askyesno(
+            "Important — disk changes",
+            "The installer can repartition or format disks. Choosing the wrong disk "
+            "may permanently erase data. Back up important files first.\n\n"
+            "Do you want to continue to the disk installer?",
+            icon="warning", parent=self.root)
+        if not accepted:
+            return
+        try:
+            if os.geteuid() == 0:
+                subprocess.Popen([command], start_new_session=True)
+            else:
+                pkexec = shutil.which("pkexec")
+                if not pkexec:
+                    messagebox.showerror("Authorization unavailable",
+                        "PolicyKit (pkexec) is not installed. Open the installer "
+                        "from an administrator session.", parent=self.root)
+                    return
+                subprocess.Popen([pkexec, command], start_new_session=True)
+            self.root.destroy()
+        except OSError as exc:
+            messagebox.showerror("Could not start installer", str(exc),
+                                  parent=self.root)
+
+
+if __name__ == "__main__":
+    window = tk.Tk()
+    Installer(window)
+    window.mainloop()

@@ -9,7 +9,14 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 - ARCHIST Start provides searchable application tiles, app categories, pinned everyday apps, quick access to Settings, Files and ARCHIST Store, plus session power actions.
 - ARCHIST Hub is the integrated ARCHIST dashboard companion with system overview, application search/launch, and quick settings for Wi-Fi and Bluetooth where supported.
 - ARCHIST Control Center provides system information and maintenance shortcuts.
-- ARCHIST Welcome provides first-run guidance.
+- ARCHIST Welcome is a first-run dashboard with shortcuts to settings, Store, Files, compatibility tools and updates.
+
+## Installer and first boot
+
+- The ARCHIST installer launcher performs basic availability, desktop-session and architecture checks before opening Calamares.
+- It displays an explicit disk/partition warning before handing control to the system installer.
+- The first-run Welcome dashboard is shown once for each new user profile and provides setup shortcuts.
+- Calamares and its Debian settings are included in the image. Partitioning, installation, bootloader setup and post-install first boot still require end-to-end interactive testing on virtual and physical machines.
 
 ## Architecture and honest scope
 
@@ -27,14 +34,15 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 ## ARCHIST system tools
 
 - ARCHIST Security Center: UFW status and opt-in firewall enablement, home-folder archive backup and recovery guidance. It is not an antivirus product and does not yet implement system snapshots or rollback.
-- ARCHIST Update Center: APT update and full-upgrade actions with visible command output.
+- ARCHIST Update Center: APT update and full-upgrade actions with visible command output and explicit confirmation before installing upgrades.
 - ARCHIST Driver Center: PCI/USB inventory and fwupd firmware status. It does not install every proprietary GPU/Wi-Fi driver automatically.
+- ARCHIST Diagnostics creates a read-only system and hardware report on the user's Desktop. Review it for private device/network details before sharing.
 
-## Installer, validation and remaining work
+## Validation and remaining work
 
-- Calamares package and branding overlay are included, but the complete installation flow still needs interactive testing.
+- GitHub Actions validates shell/Python syntax, the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests.
+- These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support.
 - Boot/shutdown animation playback, recovery/rollback, full driver management and broad physical-hardware certification remain future work.
-- GitHub Actions validates the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests. These checks do not prove graphical rendering, every desktop interaction or a complete installer run.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.
 
 ARCHIST 9 is alpha software. Test in a virtual machine first, and back up important files before installing or changing disk partitions.

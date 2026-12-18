@@ -1,22 +1,125 @@
 #!/usr/bin/python3
-"""ARCHIST Update Center using Debian APT."""
-import tkinter as tk, subprocess, threading
+"""ARCHIST Update Center — safe, visible APT maintenance."""
+import queue
+import shutil
+import subprocess
+import threading
+import tkinter as tk
 from tkinter import messagebox
-r=tk.Tk();r.title("ARCHIST Update Center");r.geometry("720x500");r.configure(bg="#111827")
-tk.Label(r,text="ARCHIST UPDATE CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=22,pady=18)
-out=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat");out.pack(fill="both",expand=True,padx=22)
-def task(cmd):
- out.insert("end","$ "+" ".join(cmd)+"\n");out.see("end")
- try:
-  p=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
-  for line in p.stdout: r.after(0,lambda s=line: (out.insert("end",s),out.see("end")))
-  code=p.wait();r.after(0,lambda:out.insert("end",f"\nFinished with exit code {code}\n"))
- except Exception as e:r.after(0,lambda:out.insert("end",str(e)+"\n"))
-def go(upgrade):
- cmd=["pkexec","apt-get","update"] if not upgrade else ["pkexec","apt-get","full-upgrade"]
- if upgrade and not messagebox.askyesno("Confirm update","Install all available system updates now?"):return
- threading.Thread(target=task,args=(cmd,),daemon=True).start()
-bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=22,pady=14)
-tk.Button(bar,text="Check for Updates",command=lambda:go(False),bg="#2563eb",fg="white",relief="flat",padx=14,pady=8).pack(side="left",padx=5)
-tk.Button(bar,text="Install Updates",command=lambda:go(True),bg="#0f766e",fg="white",relief="flat",padx=14,pady=8).pack(side="left",padx=5)
-r.mainloop()
+
+BG = "#101827"
+PANEL = "#1c2940"
+FG = "#f4f7fc"
+MUTED = "#a9b8ce"
+BLUE = "#347ff0"
+
+
+class UpdateCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Update Center")
+        root.geometry("780x560")
+        root.minsize(620, 440)
+        root.configure(bg=BG)
+        self.events = queue.Queue()
+        self.busy = False
+        header = tk.Frame(root, bg=BG, padx=24, pady=20)
+        header.pack(fill="x")
+        tk.Label(header, text="ARCHIST UPDATE CENTER", bg=BG, fg=FG,
+                 font=("Noto Sans", 19, "bold")).pack(anchor="w")
+        tk.Label(header, text="Keep your system and installed packages up to date.",
+                 bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", pady=(4, 0))
+        self.output = tk.Text(root, bg=PANEL, fg=FG, insertbackground=FG,
+                              relief="flat", wrap="word", padx=14, pady=12,
+                              font=("DejaVu Sans Mono", 9), state="disabled")
+        self.output.pack(fill="both", expand=True, padx=24, pady=(0, 14))
+        bar = tk.Frame(root, bg=BG, padx=24, pady=12)
+        bar.pack(fill="x")
+        self.check_btn = tk.Button(bar, text="Check for Updates",
+            command=self.check, bg=BLUE, fg="white", relief="flat",
+            padx=14, pady=10)
+        self.check_btn.pack(side="left")
+        self.install_btn = tk.Button(bar, text="Install Updates",
+            command=self.install, bg="#147d68", fg="white", relief="flat",
+            padx=14, pady=10)
+        self.install_btn.pack(side="left", padx=8)
+        self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
+        self.status.pack(side="right")
+        self.root.after(100, self.poll)
+
+    def write(self, text):
+        self.output.configure(state="normal")
+        self.output.insert("end", text)
+        self.output.see("end")
+        self.output.configure(state="disabled")
+
+    def start(self, commands, title):
+        if self.busy:
+            return
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Authorization unavailable",
+                "PolicyKit (pkexec) is required to manage system packages.",
+                parent=self.root)
+            return
+        self.busy = True
+        self.check_btn.configure(state="disabled")
+        self.install_btn.configure(state="disabled")
+        self.status.configure(text=title)
+        self.write("\n=== " + title + " ===\n")
+        threading.Thread(target=self.worker, args=(commands,), daemon=True).start()
+
+    def worker(self, commands):
+        result = 0
+        for command in commands:
+            self.events.put(("$ " + " ".join(command) + "\n", None))
+            try:
+                process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, text=True, bufsize=1)
+                for line in process.stdout:
+                    self.events.put((line, None))
+                code = process.wait()
+                self.events.put(("", code))
+                if code:
+                    result = code
+                    break
+            except OSError as exc:
+                self.events.put((str(exc) + "\n", 1))
+                result = 1
+                break
+        self.events.put((None, result))
+
+    def poll(self):
+        try:
+            while True:
+                line, code = self.events.get_nowait()
+                if line is None:
+                    self.busy = False
+                    self.check_btn.configure(state="normal")
+                    self.install_btn.configure(state="normal")
+                    self.status.configure(text="Finished" if code == 0 else
+                                          "Failed — see output")
+                    self.write("\nCompleted successfully.\n" if code == 0 else
+                               f"\nOperation failed (exit code {code}).\n")
+                elif line:
+                    self.write(line)
+        except queue.Empty:
+            pass
+        self.root.after(100, self.poll)
+
+    def check(self):
+        self.start([["pkexec", "apt-get", "update"]], "Checking repositories…")
+
+    def install(self):
+        if not messagebox.askyesno("Confirm system update",
+            "Install available package upgrades now? Review package changes "
+            "and keep your computer connected to power.", parent=self.root):
+            return
+        self.start([["pkexec", "apt-get", "update"],
+                    ["pkexec", "apt-get", "full-upgrade", "-y"]],
+                   "Installing system updates…")
+
+
+if __name__ == "__main__":
+    app = tk.Tk()
+    UpdateCenter(app)
+    app.mainloop()

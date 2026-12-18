@@ -2,8 +2,8 @@
 Type=Application
 Name=Install ARCHIST OS
 GenericName=Operating System Installer
-Comment=Install ARCHIST OS on this computer
-Exec=calamares-install-debian
+Comment=Check installation requirements and install ARCHIST OS
+Exec=/usr/local/bin/archist-installer
 Icon=/usr/share/pixmaps/archist-logo.svg
 Terminal=false
 Categories=System;
