@@ -5,8 +5,9 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 ## Included in this alpha
 
 - KDE Plasma desktop, SDDM, NetworkManager, common daily applications and ARCHIST wallpaper/branding.
-- ARCHIST Start Menu: searchable application launcher with categories and quick links; pinned to the Plasma taskbar alongside common apps. The native KDE Kickoff launcher remains available too.
-- Windows-inspired bottom taskbar with pinned ARCHIST Start, Dolphin, Firefox and Konsole launchers; native Plasma system tray, clock, notifications and quick settings handle their desktop services.
+- Windows 10-inspired full-width bottom taskbar with ARCHIST Start as the first pinned launcher, followed by Dolphin, Firefox and Konsole; Plasma supplies the system tray, clock and show-desktop control.
+- ARCHIST Start Menu opens near the lower-left desktop edge and provides searchable application categories, Settings, Files and Power actions.
+- Windows-inspired desktop shortcuts: This PC, Home, Network, Recycle Bin, Control Panel, ARCHIST Start, App Store and Installer.
 - ARCHIST Welcome first-run guide, Control Center, System Information, Update Manager and Compatibility Center utilities.
 - ARCHIST App Store entry point opens KDE Discover with Debian and configured Flathub sources; it is not a separate custom store frontend.
 - Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI file associations and helpers for Steam/Proton and Waydroid/APK setup.
@@ -16,6 +17,7 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 ## Still incomplete / experimental
 
 - The taskbar, tray, notification center and quick settings are KDE Plasma components configured for ARCHIST, not a fully custom replacement shell.
+- The desktop uses Plasma's native desktop and window manager; it is Windows-inspired rather than a Windows clone.
 - Boot/shutdown animation playback and the Calamares installation flow require interactive VM testing. Firmware/BIOS manufacturer splash screens cannot be replaced by the OS.
 - Steam/Proton is optional and requires Debian contrib/non-free repositories and capable graphics hardware.
 - Waydroid is not bundled by default. The helper checks binder support and explains setup; Android app support depends on kernel, GPU and session compatibility.
@@ -25,7 +27,7 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 
 ## Build and validation
 
-GitHub Actions builds a hybrid BIOS/UEFI ISO, validates the boot catalog and runs QEMU process smoke tests. Those tests do not prove graphical rendering, animation playback or a complete Calamares installation. Test interactively in VirtualBox before installing to physical hardware.
+GitHub Actions builds a hybrid BIOS/UEFI ISO, validates the boot catalog and checks selected ARCHIST files in the built filesystem, then runs QEMU process smoke tests. Those tests do not prove graphical rendering, Start Menu interaction, animation playback or a complete Calamares installation. Test interactively in VirtualBox before installing to physical hardware.
 
 ## Hardware and safety
 
