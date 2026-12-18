@@ -1,0 +1,54 @@
+#!/bin/sh
+# Set the user-facing operating-system identity to ARCHIST while preserving
+# Debian compatibility metadata for package and maintenance tools.
+set -eu
+
+rm -f /etc/os-release
+cat > /etc/os-release <<'EOF'
+NAME="ARCHIST OS"
+PRETTY_NAME="ARCHIST OS Alpha"
+ID=archist
+ID_LIKE=debian
+VERSION="Alpha"
+VERSION_ID="1.0"
+VERSION_CODENAME=alpha
+ARCHIST_BASE="Debian 13 (Trixie)"
+HOME_URL="https://github.com/cmddllc/ARCHIST-9"
+DOCUMENTATION_URL="https://github.com/cmddllc/ARCHIST-9"
+SUPPORT_URL="https://github.com/cmddllc/ARCHIST-9/issues"
+BUG_REPORT_URL="https://github.com/cmddllc/ARCHIST-9/issues"
+ANSI_COLOR="0;34"
+EOF
+
+cat > /etc/archist-release <<'EOF'
+ARCHIST OS Alpha
+Desktop: KDE Plasma
+Architecture: amd64
+EOF
+
+cat > /etc/issue <<'EOF'
+ARCHIST OS Alpha
+Open Compatibility Desktop
+This is a live test system. For support and project information, visit:
+https://github.com/cmddllc/ARCHIST-9
+
+EOF
+cp /etc/issue /etc/issue.net
+
+cat > /etc/lsb-release <<'EOF'
+DISTRIB_ID=ARCHIST
+DISTRIB_RELEASE=1.0
+DISTRIB_CODENAME=alpha
+DISTRIB_DESCRIPTION="ARCHIST OS Alpha"
+EOF
+
+# The Calamares package supplies upstream defaults; rewrite text branding
+# in the selected ARCHIST branding directory without touching binary assets.
+BRANDING_DIR=/etc/calamares/branding/archist
+if [ -d "$BRANDING_DIR" ]; then
+    find "$BRANDING_DIR" -type f \( -name '*.conf' -o -name '*.desc' -o -name '*.yaml' -o -name '*.yml' -o -name '*.txt' -o -name '*.desktop' -o -name '*.svg' -o -name '*.html' -o -name '*.css' -o -name '*.qml' \) -exec sed -i \
+        -e 's/Debian GNU\/Linux/ARCHIST OS/g' \
+        -e 's/Debian Live/ARCHIST OS Live/g' \
+        -e 's/Debian/ARCHIST OS/g' \
+        -e 's/debian/archist/g' {} +
+fi
