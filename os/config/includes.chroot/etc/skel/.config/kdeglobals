@@ -1,6 +1,6 @@
 [General]
-Name=ARCHIST OS
-ColorScheme=BreezeLight
+Name=ARCHIST 9
+ColorScheme=ARCHIST9
 
 [Icons]
 Theme=breeze
@@ -9,7 +9,7 @@ Theme=breeze
 widgetStyle=Breeze
 
 [WM]
-activeBackground=49,130,206
+activeBackground=22,136,232
 activeForeground=255,255,255
-inactiveBackground=239,242,246
-inactiveForeground=35,45,60
+inactiveBackground=24,41,62
+inactiveForeground=220,232,246

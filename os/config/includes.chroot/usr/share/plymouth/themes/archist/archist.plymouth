@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=ARCHIST OS
-Description=ARCHIST OS animated boot and shutdown theme
+Name=ARCHIST 9
+Description=ARCHIST 9 branded boot and shutdown theme
 ModuleName=two-step
 
 [two-step]
@@ -36,19 +36,19 @@ UseEndAnimation=true
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=ARCHIST OS
+Title=ARCHIST 9
 SubTitle=Applying system updates...
 
 [system-upgrade]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=ARCHIST OS
+Title=ARCHIST 9
 SubTitle=Upgrading system...
 
 [firmware-upgrade]
 SuppressMessages=true
 ProgressBarShowPercentComplete=true
 UseProgressBar=true
-Title=ARCHIST OS
+Title=ARCHIST 9
 SubTitle=Updating firmware...

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ARCHIST Start — polished, searchable desktop application launcher."""
+"""ARCHIST 9 Start — searchable Windows-inspired application launcher."""
 import configparser
 import shlex
 import shutil
@@ -7,14 +7,14 @@ import subprocess
 import tkinter as tk
 from pathlib import Path
 
-BG = "#111827"
-SURFACE = "#182235"
-CARD = "#202d42"
-CARD_HOVER = "#2a3b55"
-ACCENT = "#3987f5"
-FG = "#f4f7fc"
-MUTED = "#a8b6ca"
-BORDER = "#30415a"
+BG = "#101b2d"
+SURFACE = "#172943"
+CARD = "#203650"
+CARD_HOVER = "#2b496b"
+ACCENT = "#1688e8"
+FG = "#f4f8ff"
+MUTED = "#a9bfd8"
+BORDER = "#315477"
 
 CATEGORY_RULES = {
     "Internet": ("network", "webbrowser"),
@@ -72,11 +72,11 @@ class StartMenu:
         self.apps = load_apps()
         self.category = "Pinned"
         self.visible = []
-        self.root.title("ARCHIST Start")
+        self.root.title("ARCHIST 9 Start")
         self.root.configure(bg=BG)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         width, height = min(900, sw - 32), min(650, sh - 72)
-        root.geometry(f"{width}x{height}+16+{max(0, sh-height-56)}")
+        root.geometry(f"{width}x{height}+16+{max(0, sh-height-52)}")
         root.minsize(min(720, width), min(520, height))
         root.attributes("-topmost", True)
         self.query = tk.StringVar()
@@ -94,7 +94,7 @@ class StartMenu:
         header.pack(fill="x")
         brand = tk.Frame(header, bg=BG)
         brand.pack(fill="x")
-        tk.Label(brand, text="ARCHIST", bg=BG, fg=FG,
+        tk.Label(brand, text="ARCHIST 9", bg=BG, fg=FG,
                  font=("Noto Sans", 24, "bold")).pack(side="left")
         tk.Label(brand, text="  YOUR DESKTOP, YOUR WAY", bg=BG, fg=MUTED,
                  font=("Noto Sans", 8, "bold")).pack(side="left", pady=(10, 0))
@@ -127,7 +127,7 @@ class StartMenu:
             self.nav_buttons[category] = button
         tk.Frame(sidebar, bg=BORDER, height=1).pack(fill="x", pady=14)
         for label, command in (("⚙  Settings", "systemsettings"), ("▣  File Manager", "dolphin"),
-                               ("◈  Software Center", "plasma-discover")):
+                               ("◈  Software Center", "archist-app-store")):
             tk.Button(sidebar, text=label, anchor="w", command=lambda cmd=command: self.open_command(cmd),
                       bg=BG, fg=MUTED, activebackground=CARD, activeforeground=FG,
                       relief="flat", padx=10, pady=9, font=("Noto Sans", 9), cursor="hand2").pack(fill="x")
@@ -155,9 +155,9 @@ class StartMenu:
         self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(self.tiles_window, width=event.width))
         self.canvas.bind_all("<MouseWheel>", self.on_mousewheel)
 
-        footer = tk.Frame(self.root, bg="#0d1421", padx=24, pady=12)
+        footer = tk.Frame(self.root, bg="#0b1524", padx=24, pady=12)
         footer.pack(fill="x")
-        tk.Label(footer, text="ARCHIST  •  Open-source desktop", bg="#0d1421", fg=MUTED,
+        tk.Label(footer, text="ARCHIST 9  •  Open-source desktop", bg="#0b1524", fg=MUTED,
                  font=("Noto Sans", 9)).pack(side="left")
         tk.Button(footer, text="Power  ▾", command=self.power_menu, bg=ACCENT, fg="white",
                   activebackground="#2e73d1", activeforeground="white", relief="flat",
