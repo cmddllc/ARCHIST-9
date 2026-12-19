@@ -7,7 +7,7 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 - ARCHIST 9 visual identity with a custom dark-blue/electric-blue KDE color scheme, branded wallpaper, login/boot identity and Noto Sans typography.
 - Windows 10-inspired bottom taskbar with an ARCHIST-branded Start launcher, left-aligned pinned apps, running-window buttons, system tray, clock and show-desktop control.
 - ARCHIST Start provides searchable application tiles, app categories, pinned everyday apps, working arrow-key/Enter keyboard navigation, real desktop-file icons, and search across application names, descriptions and keywords, quick access to Settings, Files and ARCHIST Store, plus session power actions.
-- ARCHIST Hub is the integrated ARCHIST dashboard companion with system overview, application search/launch, and quick settings for Wi-Fi and Bluetooth where supported.
+- ARCHIST Hub is the integrated ARCHIST dashboard companion with system overview, application search/launch, Wi-Fi/Bluetooth toggles, live audio-volume and display-brightness sliders when supported tools and hardware are available, plus direct KDE settings shortcuts. KDE's native notification center and system tray remain the notification/quick-settings backend.
 - ARCHIST Control Center provides system information and maintenance shortcuts.
 - ARCHIST Welcome is a first-run dashboard with shortcuts to settings, Store, Files, compatibility tools and updates.
 
@@ -42,7 +42,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 - GitHub Actions validates shell/Python syntax, the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests.
 - These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support. Installer storage inventory is diagnostic only; Calamares remains responsible for partition selection and validation.
-- KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds a companion quick-settings dashboard. Custom notification-daemon replacement, multi-tab file browsing and rich file previews remain future work. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
+- KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds Wi-Fi/Bluetooth controls and audio/brightness sliders where supported. A separate ARCHIST notification daemon is intentionally not introduced; KDE's native notification center remains in use. Multi-tab file browsing remains future work. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.
 
 ARCHIST 9 is alpha software. Test in a virtual machine first, and back up important files before installing or changing disk partitions.

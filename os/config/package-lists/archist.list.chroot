@@ -8,6 +8,9 @@ fonts-noto-color-emoji
 fonts-liberation
 plasma-nm
 plasma-pa
+brightnessctl
+wireplumber
+pavucontrol
 bluedevil
 powerdevil
 kscreen

@@ -231,18 +231,80 @@ class ArchistHub:
                   action=lambda: self.toggle_wifi())
         self.card(grid, "Bluetooth", self.bluetooth_state(), 0, 1,
                   action=lambda: self.toggle_bluetooth())
-        self.card(grid, "Audio", self.audio_state(), 1, 0,
-                  action=lambda: launch(["pavucontrol"], self.root) if shutil.which("pavucontrol")
-                  else launch(["systemsettings"], self.root))
-        self.card(grid, "Display brightness", self.brightness_state(), 1, 1,
-                  action=lambda: launch(["systemsettings"], self.root))
+        self.audio_card(grid, 1, 0)
+        self.brightness_card(grid, 1, 1)
         self.card(grid, "Network settings", "Manage connections and adapters", 2, 0,
                   action=lambda: launch(["systemsettings"], self.root))
         self.card(grid, "Power management", "Configure screen, sleep and battery behavior", 2, 1,
                   action=lambda: launch(["systemsettings"], self.root))
+        self.card(grid, "Notifications", "Use KDE's native notification center and history",
+                  3, 0, action=lambda: launch(["systemsettings", "kcm_notifications"], self.root))
+        self.card(grid, "Desktop taskbar", "Customize panel, pinned apps and system tray",
+                  3, 1, action=lambda: launch(["systemsettings"], self.root))
         tk.Label(self.content,
-                 text="Some controls depend on hardware, permissions and installed command-line tools.",
+                 text="Sliders apply changes immediately when the required audio/display tools and hardware are available.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 8)).pack(anchor="w", pady=(16, 0))
+
+    def slider_card(self, parent, title, row, column, initial, command, suffix="%"):
+        frame = tk.Frame(parent, bg=SURFACE, highlightthickness=1,
+                         highlightbackground=BORDER, padx=16, pady=14)
+        frame.grid(row=row, column=column, sticky="nsew", padx=6, pady=6)
+        tk.Label(frame, text=title.upper(), bg=SURFACE, fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w")
+        value_label = tk.Label(frame, text=f"{initial}{suffix}", bg=SURFACE, fg=FG,
+                               font=("Noto Sans", 11, "bold"))
+        value_label.pack(anchor="w", pady=(5, 2))
+        def changed(value):
+            amount = max(0, min(100, int(float(value))))
+            value_label.configure(text=f"{amount}{suffix}")
+            command(amount)
+        scale = tk.Scale(frame, from_=0, to=100, orient="horizontal",
+                         showvalue=False, resolution=1, command=changed,
+                         bg=SURFACE, fg=FG, troughcolor=CARD,
+                         activebackground=ACCENT, highlightthickness=0,
+                         bd=0, length=300)
+        scale.set(initial)
+        scale.pack(fill="x", pady=(0, 2))
+        return frame
+
+    def audio_percent(self):
+        if shutil.which("wpctl"):
+            output, code = command_output(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            if code == 0:
+                try:
+                    return max(0, min(100, round(float(output.split()[-1]) * 100)))
+                except (ValueError, IndexError):
+                    pass
+        return 50
+
+    def set_audio(self, amount):
+        if shutil.which("wpctl"):
+            subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{amount}%"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    def brightness_percent(self):
+        if shutil.which("brightnessctl"):
+            current, code = command_output(["brightnessctl", "get"])
+            maximum, max_code = command_output(["brightnessctl", "max"])
+            try:
+                if code == 0 and max_code == 0 and int(maximum) > 0:
+                    return max(0, min(100, round(int(current) * 100 / int(maximum))))
+            except ValueError:
+                pass
+        return 50
+
+    def set_brightness(self, amount):
+        if shutil.which("brightnessctl"):
+            subprocess.run(["brightnessctl", "set", f"{amount}%"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    def audio_card(self, parent, row, column):
+        return self.slider_card(parent, "Audio volume", row, column,
+                                self.audio_percent(), self.set_audio)
+
+    def brightness_card(self, parent, row, column):
+        return self.slider_card(parent, "Display brightness", row, column,
+                                self.brightness_percent(), self.set_brightness)
 
     def wifi_state(self):
         if not shutil.which("nmcli"):
