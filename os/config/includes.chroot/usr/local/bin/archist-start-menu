@@ -72,6 +72,8 @@ class StartMenu:
         self.apps = load_apps()
         self.category = "Pinned"
         self.visible = []
+        self.selected_index = 0
+        self.tile_widgets = []
         self.root.title("ARCHIST 9 Start")
         self.root.configure(bg=BG)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
@@ -191,6 +193,8 @@ class StartMenu:
             tokens = CATEGORY_RULES.get(self.category, ())
             matches = [app for app in self.apps if any(token in app["categories"] for token in tokens)]
         self.visible = matches
+        self.selected_index = 0
+        self.tile_widgets = []
         self.count.configure(text=f"{len(matches)} applications")
         for child in self.tiles.winfo_children():
             child.destroy()
@@ -217,6 +221,8 @@ class StartMenu:
                 widget.bind("<Enter>", lambda _e, card=tile: card.configure(bg=CARD_HOVER))
                 widget.bind("<Leave>", lambda _e, card=tile: card.configure(bg=CARD))
             tile.configure(cursor="hand2")
+            self.tile_widgets.append(tile)
+        self.update_selection()
 
     def launch(self, app):
         try:
@@ -229,14 +235,30 @@ class StartMenu:
         except (OSError, ValueError) as exc:
             self.heading.configure(text=f"Unable to open {app['name']}: {exc}")
 
+    def update_selection(self):
+        for index, tile in enumerate(self.tile_widgets):
+            tile.configure(highlightthickness=2 if index == self.selected_index else 1,
+                           highlightbackground=ACCENT if index == self.selected_index else BORDER)
+
     def launch_selected(self, _event=None):
         if self.visible:
-            self.launch(self.visible[0])
+            self.launch(self.visible[self.selected_index])
+        return "break"
 
     def select_previous(self, _event=None):
+        if self.tile_widgets:
+            self.selected_index = (self.selected_index - 1) % len(self.tile_widgets)
+            self.update_selection()
+            self.canvas.yview_moveto(self.tile_widgets[self.selected_index].winfo_y() /
+                                      max(1, self.tiles.winfo_height()))
         return "break"
 
     def select_next(self, _event=None):
+        if self.tile_widgets:
+            self.selected_index = (self.selected_index + 1) % len(self.tile_widgets)
+            self.update_selection()
+            self.canvas.yview_moveto(self.tile_widgets[self.selected_index].winfo_y() /
+                                      max(1, self.tiles.winfo_height()))
         return "break"
 
     def open_command(self, command):
