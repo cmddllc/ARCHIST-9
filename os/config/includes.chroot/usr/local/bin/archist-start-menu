@@ -1,9 +1,10 @@
 #!/usr/bin/python3
-"""ARCHIST 9 Start — searchable Windows-inspired application launcher."""
+"""ARCHIST 9 Start — polished searchable Windows-inspired application launcher."""
 import configparser
 import shlex
 import shutil
 import subprocess
+import tempfile
 import tkinter as tk
 from pathlib import Path
 
@@ -17,49 +18,78 @@ MUTED = "#a9bfd8"
 BORDER = "#315477"
 
 CATEGORY_RULES = {
-    "Internet": ("network", "webbrowser"),
-    "Multimedia": ("audio", "video", "graphics"),
-    "Office": ("office", "wordprocessing", "spreadsheet"),
-    "System": ("system", "settings", "monitor"),
-    "Utilities": ("utility", "accessory"),
-    "Development": ("development", "ide"),
+    "Internet": {"Network", "WebBrowser", "Email", "Chat", "News"},
+    "Multimedia": {"Audio", "Video", "AudioVideo", "Graphics", "Photography", "Player"},
+    "Office": {"Office", "WordProcessing", "Spreadsheet", "Presentation", "Calendar"},
+    "System": {"System", "Settings", "Monitor", "PackageManager", "DesktopSettings"},
+    "Utilities": {"Utility", "Accessories", "FileTools", "Archiving", "Compression"},
+    "Development": {"Development", "IDE", "Debugger", "Building", "RevisionControl"},
 }
 PINNED_HINTS = ("firefox", "dolphin", "konsole", "discover", "system settings")
+FIELD_CODES = ("%U", "%u", "%F", "%f", "%i", "%c", "%k")
 
 
 def load_apps():
+    """Load visible KDE applications, preferring per-user desktop entries."""
     apps, seen = [], set()
-    for root in (Path("/usr/share/applications"), Path.home() / ".local/share/applications"):
-        if not root.exists():
+    roots = (Path.home() / ".local/share/applications", Path("/usr/share/applications"))
+    for directory in roots:
+        if not directory.exists():
             continue
-        for file in root.glob("*.desktop"):
+        for file in sorted(directory.glob("*.desktop")):
             if file.name in seen:
                 continue
             seen.add(file.name)
-            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            parser = configparser.ConfigParser(interpolation=None, strict=False)
             try:
-                cp.read(file, encoding="utf-8")
-                entry = cp["Desktop Entry"]
+                parser.read(file, encoding="utf-8")
+                entry = parser["Desktop Entry"]
                 if entry.get("Type", "Application") != "Application":
                     continue
                 if entry.getboolean("NoDisplay", fallback=False) or entry.getboolean("Hidden", fallback=False):
                     continue
                 if entry.getboolean("Terminal", fallback=False):
                     continue
-                name, command = entry.get("Name", "").strip(), entry.get("Exec", "").strip()
-                if name and command:
-                    apps.append({"name": name, "exec": command, "categories": entry.get("Categories", "").casefold()})
+                only_show = set(entry.get("OnlyShowIn", "").split(";")) - {""}
+                not_show = set(entry.get("NotShowIn", "").split(";"))
+                if only_show and "KDE" not in only_show:
+                    continue
+                if "KDE" in not_show:
+                    continue
+                name = entry.get("Name", "").strip()
+                command = entry.get("Exec", "").strip()
+                try_exec = entry.get("TryExec", "").strip()
+                if not name or not command or (try_exec and not shutil.which(try_exec)):
+                    continue
+                categories = {item for item in entry.get("Categories", "").split(";") if item}
+                search_terms = " ".join((
+                    name, entry.get("GenericName", ""), entry.get("Comment", ""),
+                    entry.get("Keywords", "").replace(";", " "),
+                    file.stem,
+                )).casefold()
+                apps.append({
+                    "name": name,
+                    "exec": command,
+                    "icon": entry.get("Icon", ""),
+                    "categories": categories,
+                    "search": search_terms,
+                })
             except (KeyError, ValueError, OSError):
                 continue
     return sorted(apps, key=lambda app: app["name"].casefold())
 
 
-def command_for(exec_line):
-    parts, result = shlex.split(exec_line), []
-    for part in parts:
-        if part in ("%U", "%u", "%F", "%f", "%i", "%c", "%k"):
+def command_for(exec_line, icon=""):
+    """Convert a desktop-file Exec line to argv without invoking a shell."""
+    result = []
+    for part in shlex.split(exec_line):
+        if part == "%i":
+            if icon:
+                result.extend(("--icon", icon))
             continue
-        for code in ("%U", "%u", "%F", "%f", "%i", "%c", "%k"):
+        if part in ("%U", "%u", "%F", "%f", "%c", "%k"):
+            continue
+        for code in FIELD_CODES:
             part = part.replace(code, "")
         if part:
             result.append(part)
@@ -74,6 +104,9 @@ class StartMenu:
         self.visible = []
         self.selected_index = 0
         self.tile_widgets = []
+        self.icon_images = []
+        self.icon_cache = {}
+        self.icon_temp = tempfile.TemporaryDirectory(prefix="archist-start-")
         self.root.title("ARCHIST 9 Start")
         self.root.configure(bg=BG)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
@@ -85,11 +118,22 @@ class StartMenu:
         self.query.trace_add("write", lambda *_: self.refresh())
         self.build()
         self.refresh()
-        root.bind("<Escape>", lambda _event: root.destroy())
+        root.bind("<Escape>", lambda _event: self.close())
         root.bind("<Control-f>", lambda _event: self.search.focus_set())
         root.bind("<Return>", self.launch_selected)
-        root.bind("<Up>", self.select_previous)
-        root.bind("<Down>", self.select_next)
+        root.bind("<Up>", self.select_up)
+        root.bind("<Down>", self.select_down)
+        root.bind("<Left>", self.select_left)
+        root.bind("<Right>", self.select_right)
+        root.bind("<Button-4>", lambda _event: self.scroll(-3))
+        root.bind("<Button-5>", lambda _event: self.scroll(3))
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def close(self):
+        try:
+            self.icon_temp.cleanup()
+        finally:
+            self.root.destroy()
 
     def build(self):
         header = tk.Frame(self.root, bg=BG, padx=26, pady=20)
@@ -109,7 +153,6 @@ class StartMenu:
         self.search = tk.Entry(search_wrap, textvariable=self.query, bg=SURFACE, fg=FG,
                                insertbackground=FG, relief="flat", font=("Noto Sans", 12))
         self.search.pack(side="left", fill="x", expand=True, ipady=12, padx=(2, 12))
-        self.search.insert(0, "")
         self.search.focus_set()
 
         body = tk.Frame(self.root, bg=BG, padx=22, pady=(2, 10))
@@ -155,7 +198,7 @@ class StartMenu:
         self.tiles_window = self.canvas.create_window((0, 0), window=self.tiles, anchor="nw")
         self.tiles.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda event: self.canvas.itemconfigure(self.tiles_window, width=event.width))
-        self.canvas.bind_all("<MouseWheel>", self.on_mousewheel)
+        self.canvas.bind("<MouseWheel>", self.on_mousewheel)
 
         footer = tk.Frame(self.root, bg="#0b1524", padx=24, pady=12)
         footer.pack(fill="x")
@@ -166,8 +209,11 @@ class StartMenu:
                   padx=18, pady=8, font=("Noto Sans", 9, "bold"), cursor="hand2").pack(side="right")
 
     def on_mousewheel(self, event):
+        self.scroll(-1 if event.delta > 0 else 1)
+
+    def scroll(self, amount):
         if self.root.winfo_exists():
-            self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            self.canvas.yview_scroll(amount, "units")
 
     def set_category(self, category):
         self.category = category
@@ -175,26 +221,24 @@ class StartMenu:
 
     def refresh(self):
         query = self.query.get().casefold().strip()
-        category = self.category
-        if query:
-            category = "Search results"
-        self.heading.configure(text=category)
+        self.heading.configure(text="Search results" if query else self.category)
         for name, button in self.nav_buttons.items():
-            selected = name == self.category
+            selected = name == self.category and not query
             button.configure(bg=CARD if selected else BG, fg=FG if selected else MUTED,
                              activebackground=CARD_HOVER, activeforeground=FG)
         if query:
-            matches = [app for app in self.apps if query in app["name"].casefold()]
+            matches = [app for app in self.apps if query in app["search"]]
         elif self.category == "Pinned":
             matches = [app for app in self.apps if any(hint in app["name"].casefold() for hint in PINNED_HINTS)]
         elif self.category == "All apps":
             matches = self.apps
         else:
-            tokens = CATEGORY_RULES.get(self.category, ())
-            matches = [app for app in self.apps if any(token in app["categories"] for token in tokens)]
+            categories = CATEGORY_RULES.get(self.category, set())
+            matches = [app for app in self.apps if app["categories"] & categories]
         self.visible = matches
         self.selected_index = 0
         self.tile_widgets = []
+        self.icon_images = []
         self.count.configure(text=f"{len(matches)} applications")
         for child in self.tiles.winfo_children():
             child.destroy()
@@ -207,31 +251,102 @@ class StartMenu:
             tile = tk.Frame(self.tiles, bg=CARD, highlightthickness=1, highlightbackground=BORDER)
             tile.grid(row=row, column=col, sticky="nsew", padx=6, pady=6)
             self.tiles.grid_columnconfigure(col, weight=1, uniform="app")
-            icon = tk.Label(tile, text=app["name"][:1].upper(), bg=ACCENT, fg="white",
-                            width=2, height=1, font=("Noto Sans", 16, "bold"))
+            image = self.load_icon(app.get("icon", ""))
+            if image:
+                icon = tk.Label(tile, image=image, bg=CARD, width=42, height=42)
+                self.icon_images.append(image)
+            else:
+                icon = tk.Label(tile, text=app["name"][:1].upper(), bg=ACCENT, fg="white",
+                                width=2, height=1, font=("Noto Sans", 16, "bold"))
             icon.pack(side="left", padx=12, pady=13)
             labels = tk.Frame(tile, bg=CARD)
             labels.pack(side="left", fill="both", expand=True, pady=10)
             tk.Label(labels, text=app["name"], bg=CARD, fg=FG, anchor="w",
                      font=("Noto Sans", 10, "bold")).pack(fill="x")
-            tk.Label(labels, text="Application", bg=CARD, fg=MUTED, anchor="w",
+            description = app.get("generic") or app.get("comment") or "Application"
+            tk.Label(labels, text=description, bg=CARD, fg=MUTED, anchor="w",
                      font=("Noto Sans", 8)).pack(fill="x", pady=(2, 0))
-            for widget in (tile, icon, labels):
+            for widget in (tile, icon, labels, *labels.winfo_children()):
                 widget.bind("<Button-1>", lambda _e, item=app: self.launch(item))
-                widget.bind("<Enter>", lambda _e, card=tile: card.configure(bg=CARD_HOVER))
-                widget.bind("<Leave>", lambda _e, card=tile: card.configure(bg=CARD))
+                widget.bind("<Enter>", lambda _e, card=tile: self.set_hover(card, True))
+                widget.bind("<Leave>", lambda _e, card=tile: self.set_hover(card, False))
             tile.configure(cursor="hand2")
             self.tile_widgets.append(tile)
         self.update_selection()
+        self.canvas.yview_moveto(0)
+
+    def load_icon(self, name):
+        if not name:
+            return None
+        if name in self.icon_cache:
+            return self.icon_cache[name]
+        candidate = Path(name)
+        paths = [candidate] if candidate.is_absolute() else []
+        stem = candidate.stem if candidate.suffix else name
+        for base in (
+            Path("/usr/share/pixmaps"),
+            Path("/usr/share/icons/hicolor/48x48/apps"),
+            Path("/usr/share/icons/hicolor/64x64/apps"),
+            Path("/usr/share/icons/hicolor/32x32/apps"),
+            Path("/usr/share/icons/hicolor/scalable/apps"),
+            Path("/usr/share/icons/breeze/apps/48"),
+            Path("/usr/share/icons/breeze/apps/32"),
+            Path("/usr/share/icons/Adwaita/48x48/apps"),
+            Path("/usr/share/icons/Adwaita/32x32/apps"),
+        ):
+            for suffix in (".png", ".gif", ".ppm", ".svg"):
+                paths.append(base / (stem + suffix))
+        for path in paths:
+            if not path.is_file():
+                continue
+            source = path
+            if path.suffix.lower() == ".svg":
+                converter = shutil.which("rsvg-convert")
+                if not converter:
+                    continue
+                output = Path(self.icon_temp.name) / (str(abs(hash(str(path)))) + ".png")
+                try:
+                    result = subprocess.run([converter, "-w", "48", "-h", "48", "-o",
+                                             str(output), str(path)],
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                            timeout=5)
+                    if result.returncode:
+                        continue
+                    source = output
+                except (OSError, subprocess.TimeoutExpired):
+                    continue
+            try:
+                image = tk.PhotoImage(file=str(source))
+                factor = max(1, (max(image.width(), image.height()) + 47) // 48)
+                if factor > 1:
+                    image = image.subsample(factor, factor)
+                self.icon_cache[name] = image
+                return image
+            except tk.TclError:
+                continue
+        self.icon_cache[name] = None
+        return None
+
+    @staticmethod
+    def set_hover(tile, active):
+        color = CARD_HOVER if active else CARD
+        tile.configure(bg=color)
+        for child in tile.winfo_children():
+            child.configure(bg=color)
+            for nested in child.winfo_children():
+                try:
+                    nested.configure(bg=color)
+                except tk.TclError:
+                    pass
 
     def launch(self, app):
         try:
-            command = command_for(app["exec"])
+            command = command_for(app["exec"], app.get("icon", ""))
             if not command:
                 raise ValueError("This application has no launch command.")
             subprocess.Popen(command, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.root.destroy()
+            self.close()
         except (OSError, ValueError) as exc:
             self.heading.configure(text=f"Unable to open {app['name']}: {exc}")
 
@@ -240,46 +355,64 @@ class StartMenu:
             tile.configure(highlightthickness=2 if index == self.selected_index else 1,
                            highlightbackground=ACCENT if index == self.selected_index else BORDER)
 
+    def move_selection(self, amount):
+        if self.tile_widgets:
+            self.selected_index = (self.selected_index + amount) % len(self.tile_widgets)
+            self.update_selection()
+            tile = self.tile_widgets[self.selected_index]
+            top, bottom = tile.winfo_y(), tile.winfo_y() + tile.winfo_height()
+            visible_top, visible_bottom = self.canvas.canvasy(0), self.canvas.canvasy(self.canvas.winfo_height())
+            if top < visible_top or bottom > visible_bottom:
+                self.canvas.yview_moveto(top / max(1, self.tiles.winfo_height()))
+        return "break"
+
+    def select_up(self, _event=None):
+        return self.move_selection(-2)
+
+    def select_down(self, _event=None):
+        return self.move_selection(2)
+
+    def select_left(self, _event=None):
+        return self.move_selection(-1)
+
+    def select_right(self, _event=None):
+        return self.move_selection(1)
+
     def launch_selected(self, _event=None):
         if self.visible:
             self.launch(self.visible[self.selected_index])
         return "break"
 
-    def select_previous(self, _event=None):
-        if self.tile_widgets:
-            self.selected_index = (self.selected_index - 1) % len(self.tile_widgets)
-            self.update_selection()
-            self.canvas.yview_moveto(self.tile_widgets[self.selected_index].winfo_y() /
-                                      max(1, self.tiles.winfo_height()))
-        return "break"
-
-    def select_next(self, _event=None):
-        if self.tile_widgets:
-            self.selected_index = (self.selected_index + 1) % len(self.tile_widgets)
-            self.update_selection()
-            self.canvas.yview_moveto(self.tile_widgets[self.selected_index].winfo_y() /
-                                      max(1, self.tiles.winfo_height()))
-        return "break"
-
     def open_command(self, command):
-        if not shutil.which(command):
+        executable = shutil.which(command)
+        if not executable:
             self.heading.configure(text=f"{command} is not installed")
             return
-        subprocess.Popen([command], start_new_session=True)
-        self.root.destroy()
+        try:
+            subprocess.Popen([executable], start_new_session=True)
+            self.close()
+        except OSError as exc:
+            self.heading.configure(text=f"Unable to open {command}: {exc}")
 
     def power_menu(self):
         menu = tk.Menu(self.root, tearoff=0, bg=CARD, fg=FG,
                        activebackground=ACCENT, activeforeground="white")
-        menu.add_command(label="Lock screen", command=lambda: subprocess.Popen(["loginctl", "lock-session"]))
+        menu.add_command(label="Lock screen", command=lambda: self.run_power(["loginctl", "lock-session"]))
         menu.add_separator()
         menu.add_command(label="Log out", command=self.logout)
-        menu.add_command(label="Restart", command=lambda: subprocess.Popen(["systemctl", "reboot"]))
-        menu.add_command(label="Shut down", command=lambda: subprocess.Popen(["systemctl", "poweroff"]))
+        menu.add_command(label="Restart", command=lambda: self.run_power(["systemctl", "reboot"]))
+        menu.add_command(label="Shut down", command=lambda: self.run_power(["systemctl", "poweroff"]))
         try:
             menu.tk_popup(self.root.winfo_pointerx(), self.root.winfo_pointery())
         finally:
             menu.grab_release()
+
+    @staticmethod
+    def run_power(command):
+        try:
+            subprocess.Popen(command, start_new_session=True)
+        except OSError:
+            pass
 
     def logout(self):
         for binary in ("qdbus6", "qdbus"):
