@@ -65,3 +65,20 @@ calamares-settings-debian
 # ARCHIST companion apps and hardware tooling
 flatpak
 fwupd
+
+# Connectivity, graphics firmware, audio, printer and touchpad support
+bluez
+blueman
+cups
+system-config-printer
+ipp-usb
+libinput-tools
+xserver-xorg-input-libinput
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+firmware-amd-graphics
+firmware-misc-nonfree
+firmware-sof-signed

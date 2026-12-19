@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ARCHIST Store — curated APT and Flathub application installer."""
+"""ARCHIST Store — searchable APT/Flatpak catalogue with install and uninstall."""
 import shutil
 import subprocess
 import threading
@@ -22,7 +22,6 @@ CATALOG = [
     ("Thunderbird", "Internet", "thunderbird", "org.mozilla.Thunderbird"),
     ("KCalc", "Utilities", "kcalc", "org.kde.kcalc"),
 ]
-
 BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
 FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
 
@@ -30,24 +29,27 @@ FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
 class Store:
     def __init__(self, root):
         self.root = root
-        self.root.title("ARCHIST Store")
-        self.root.geometry("980x680")
-        self.root.minsize(760, 520)
+        root.title("ARCHIST Store")
+        root.geometry("1040x700")
+        root.minsize(800, 540)
         root.configure(bg=BG)
         self.selected = None
+        self.busy = False
+        self.installed_apt = set()
+        self.installed_flatpak = set()
         self.category = tk.StringVar(value="All")
         self.query = tk.StringVar()
         self.build()
         self.populate()
+        self.refresh_installed()
 
     def build(self):
-        header = tk.Frame(self.root, bg=BG, padx=26, pady=20)
+        header = tk.Frame(self.root, bg=BG, padx=26, pady=18)
         header.pack(fill="x")
         tk.Label(header, text="ARCHIST STORE", bg=BG, fg=FG,
                  font=("Noto Sans", 23, "bold")).pack(anchor="w")
-        tk.Label(header, text="Find trusted desktop apps for your ARCHIST system.",
+        tk.Label(header, text="Search, install and remove curated desktop applications.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", pady=(3, 0))
-
         filters = tk.Frame(self.root, bg=BG, padx=26)
         filters.pack(fill="x", pady=(0, 14))
         search = tk.Entry(filters, textvariable=self.query, bg=PANEL, fg=FG,
@@ -59,7 +61,6 @@ class Store:
                                state="readonly", width=18)
         chooser.pack(side="right", padx=(10, 0), ipady=5)
         chooser.bind("<<ComboboxSelected>>", lambda _event: self.populate())
-
         body = tk.Frame(self.root, bg=BG, padx=26)
         body.pack(fill="both", expand=True)
         style = ttk.Style()
@@ -70,102 +71,166 @@ class Store:
                         font=("Noto Sans", 9, "bold"), relief="flat")
         style.map("Treeview", background=[("selected", ACCENT)],
                   foreground=[("selected", "white")])
-        self.tree = ttk.Treeview(body, columns=("category", "apt", "flatpak"),
-                                 show="headings", selectmode="browse")
-        for col, label in (("category", "Category"), ("apt", "Debian package"),
-                           ("flatpak", "Flathub application ID")):
+        self.tree = ttk.Treeview(body, columns=("category", "apt", "flatpak", "installed"),
+                                 show="tree headings", selectmode="browse")
+        self.tree.heading("#0", text="Application")
+        for col, label in (("category", "Category"), ("apt", "APT package"),
+                           ("flatpak", "Flatpak ID"), ("installed", "Installed")):
             self.tree.heading(col, text=label)
-        self.tree.column("category", width=145, stretch=False)
-        self.tree.column("apt", width=190, stretch=False)
-        self.tree.column("flatpak", width=300)
+        self.tree.column("#0", width=190)
+        self.tree.column("category", width=120, stretch=False)
+        self.tree.column("apt", width=150, stretch=False)
+        self.tree.column("flatpak", width=250)
+        self.tree.column("installed", width=105, stretch=False)
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.pack(side="left", fill="both", expand=True)
         scroll.pack(side="right", fill="y")
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
         self.tree.bind("<Double-1>", lambda _event: self.install("apt"))
-
-        footer = tk.Frame(self.root, bg=BG, padx=26, pady=16)
+        footer = tk.Frame(self.root, bg=BG, padx=26, pady=14)
         footer.pack(fill="x")
-        self.status = tk.StringVar(value="Choose an application to see installation options.")
+        self.status = tk.StringVar(value="Checking installed applications…")
         tk.Label(footer, textvariable=self.status, bg=BG, fg=MUTED,
                  font=("Noto Sans", 9)).pack(side="left", fill="x", expand=True)
-        tk.Button(footer, text="Install with APT", command=lambda: self.install("apt"),
-                  bg=ACCENT, fg="white", relief="flat", padx=16, pady=9).pack(side="right", padx=(8, 0))
-        tk.Button(footer, text="Install with Flatpak", command=lambda: self.install("flatpak"),
-                  bg="#087f75", fg="white", relief="flat", padx=16, pady=9).pack(side="right")
+        buttons = (("Refresh", self.refresh_installed, "#34445c"),
+                   ("Install APT", lambda: self.install("apt"), ACCENT),
+                   ("Install Flatpak", lambda: self.install("flatpak"), "#087f75"),
+                   ("Remove APT", lambda: self.remove("apt"), "#8c4b54"),
+                   ("Remove Flatpak", lambda: self.remove("flatpak"), "#8c4b54"))
+        for label, action, color in buttons:
+            tk.Button(footer, text=label, command=action, bg=color, fg="white",
+                      relief="flat", padx=10, pady=9).pack(side="right", padx=3)
+
+    def installed_label(self, row):
+        apt = row[2] in self.installed_apt
+        flatpak = row[3] in self.installed_flatpak
+        return "Both" if apt and flatpak else ("APT" if apt else ("Flatpak" if flatpak else "No"))
 
     def populate(self):
         self.tree.delete(*self.tree.get_children())
-        q = self.query.get().strip().casefold()
-        category = self.category.get()
-        for name, group, apt, flatpak in CATALOG:
+        query, category = self.query.get().strip().casefold(), self.category.get()
+        for row in CATALOG:
+            name, group, apt, flatpak = row
             if category != "All" and group != category:
                 continue
-            if q and q not in " ".join((name, group, apt, flatpak)).casefold():
+            if query and query not in " ".join(row).casefold():
                 continue
-            self.tree.insert("", "end", iid=name, values=(group, apt, flatpak), text=name)
+            self.tree.insert("", "end", iid=name, text=name,
+                             values=(group, apt, flatpak, self.installed_label(row)))
         self.selected = None
 
     def on_select(self, _event=None):
         ids = self.tree.selection()
         self.selected = ids[0] if ids else None
         if self.selected:
-            self.status.set("Selected: " + self.selected)
+            row = next(x for x in CATALOG if x[0] == self.selected)
+            self.status.set(self.selected + " — " + self.installed_label(row))
 
-    def install(self, method):
+    def set_busy(self, busy, message):
+        self.busy = busy
+        self.status.set(message)
+        state = "disabled" if busy else "normal"
+        for frame in self.root.winfo_children():
+            if isinstance(frame, tk.Frame):
+                for widget in frame.winfo_children():
+                    if isinstance(widget, tk.Button):
+                        widget.configure(state=state)
+
+    def refresh_installed(self):
+        if self.busy:
+            return
+        self.set_busy(True, "Refreshing installed package status…")
+        def worker():
+            apt_set, flatpak_set = set(), set()
+            try:
+                for _name, _group, package, _app_id in CATALOG:
+                    result = subprocess.run(["dpkg-query", "-W", "-f=${Status}", package],
+                                            text=True, capture_output=True, timeout=20)
+                    if result.returncode == 0 and result.stdout.strip() == "install ok installed":
+                        apt_set.add(package)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if shutil.which("flatpak"):
+                try:
+                    result = subprocess.run(["flatpak", "list", "--app", "--columns=application"],
+                                            text=True, capture_output=True, timeout=90)
+                    if result.returncode == 0:
+                        flatpak_set.update(x.strip() for x in result.stdout.splitlines() if x.strip())
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            def finish():
+                self.installed_apt, self.installed_flatpak = apt_set, flatpak_set
+                self.populate()
+                self.set_busy(False, "Installed status updated.")
+            self.root.after(0, finish)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def operate(self, method, action):
+        if self.busy:
+            return
         if not self.selected:
             messagebox.showinfo("ARCHIST Store", "Select an application first.", parent=self.root)
             return
         row = next(item for item in CATALOG if item[0] == self.selected)
         name, _group, apt, flatpak = row
-        if method == "flatpak" and not shutil.which("flatpak"):
-            messagebox.showerror("Unavailable", "Flatpak is not installed on this system.", parent=self.root)
+        if method == "apt":
+            if not shutil.which("pkexec"):
+                messagebox.showerror("Unavailable", "pkexec is required for administrator approval.", parent=self.root)
+                return
+            command = ["pkexec", "apt-get", "install" if action == "install" else "remove", "-y", apt]
+        else:
+            if not shutil.which("flatpak"):
+                messagebox.showerror("Unavailable", "Flatpak is not installed.", parent=self.root)
+                return
+            command = []
+        verb = "Install" if action == "install" else "Remove"
+        if not messagebox.askyesno("Confirm " + verb.lower(),
+                verb + " " + name + " using " + method.upper() + "?\n\nPackage manager changes may affect dependencies.",
+                parent=self.root):
             return
-        if method == "apt" and not shutil.which("pkexec"):
-            messagebox.showerror("Unavailable", "pkexec is required for graphical administrator approval.", parent=self.root)
-            return
-        if not messagebox.askyesno("Confirm installation",
-                                   f"Install {name} using {method.upper()}?\n\n"
-                                   "The package manager may download additional dependencies.",
-                                   parent=self.root):
-            return
-        self.status.set("Preparing installation of " + name + "…")
-        for child in self.root.winfo_children():
-            pass
-
+        self.set_busy(True, verb + "ing " + name + "…")
         def worker():
             try:
-                if method == "apt":
-                    cmd = ["pkexec", "apt-get", "install", "-y", apt]
-                    result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE,
-                                            stderr=subprocess.STDOUT, timeout=3600)
-                else:
+                if method == "flatpak" and action == "install":
                     remotes = subprocess.run(["flatpak", "remotes", "--user", "--columns=name"],
-                                             text=True, capture_output=True, timeout=20)
+                                             text=True, capture_output=True, timeout=30)
                     if "flathub" not in remotes.stdout.split():
-                        add = subprocess.run(
-                            ["flatpak", "remote-add", "--user", "--if-not-exists",
-                             "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"],
+                        add = subprocess.run(["flatpak", "remote-add", "--user", "--if-not-exists",
+                            "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"],
                             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
                         if add.returncode:
-                            raise RuntimeError(add.stdout[-2500:])
-                    result = subprocess.run(
-                        ["flatpak", "install", "--user", "-y", "flathub", flatpak],
-                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600)
-                ok = result.returncode == 0
-                detail = result.stdout[-2500:]
-                self.root.after(0, lambda: self.status.set(
-                    ("Installed: " if ok else "Installation failed: ") + name))
-                if not ok:
-                    self.root.after(0, lambda: messagebox.showerror(
-                        "Installation failed", detail or "Package manager returned an error.",
-                        parent=self.root))
+                            raise RuntimeError(add.stdout[-2000:])
+                    command = ["flatpak", "install", "--user", "-y", "flathub", flatpak]
+                elif method == "flatpak":
+                    command = ["flatpak", "uninstall", "--user", "-y", flatpak]
+                result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, timeout=3600)
+                ok, detail = result.returncode == 0, result.stdout[-2200:]
             except Exception as exc:
-                self.root.after(0, lambda: self.status.set("Could not install " + name))
-                self.root.after(0, lambda: messagebox.showerror(
-                    "ARCHIST Store", str(exc), parent=self.root))
+                ok, detail = False, str(exc)
+            def finish():
+                self.set_busy(False, ("Completed: " if ok else "Failed: ") + name)
+                if not ok:
+                    messagebox.showerror("ARCHIST Store", detail or "Package manager failed.", parent=self.root)
+                self.refresh_installed()
+            self.root.after(0, finish)
         threading.Thread(target=worker, daemon=True).start()
+
+    def install(self, method):
+        self.operate(method, "install")
+
+    def remove(self, method):
+        if not self.selected:
+            messagebox.showinfo("ARCHIST Store", "Select an application first.", parent=self.root)
+            return
+        row = next(item for item in CATALOG if item[0] == self.selected)
+        present = row[2] in self.installed_apt if method == "apt" else row[3] in self.installed_flatpak
+        if not present:
+            messagebox.showinfo("ARCHIST Store", self.selected + " is not installed from " + method.upper() + ".",
+                                parent=self.root)
+            return
+        self.operate(method, "remove")
 
 
 if __name__ == "__main__":

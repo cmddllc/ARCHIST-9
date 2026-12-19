@@ -6,14 +6,14 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 
 - ARCHIST 9 visual identity with a custom dark-blue/electric-blue KDE color scheme, branded wallpaper, login/boot identity and Noto Sans typography.
 - Windows 10-inspired bottom taskbar with an ARCHIST-branded Start launcher, left-aligned pinned apps, running-window buttons, system tray, clock and show-desktop control.
-- ARCHIST Start provides searchable application tiles, app categories, pinned everyday apps, quick access to Settings, Files and ARCHIST Store, plus session power actions.
+- ARCHIST Start provides searchable application tiles, app categories, pinned everyday apps, working Up/Down/Enter keyboard navigation, quick access to Settings, Files and ARCHIST Store, plus session power actions.
 - ARCHIST Hub is the integrated ARCHIST dashboard companion with system overview, application search/launch, and quick settings for Wi-Fi and Bluetooth where supported.
 - ARCHIST Control Center provides system information and maintenance shortcuts.
 - ARCHIST Welcome is a first-run dashboard with shortcuts to settings, Store, Files, compatibility tools and updates.
 
 ## Installer and first boot
 
-- The ARCHIST installer launcher performs basic availability, desktop-session and architecture checks before opening Calamares.
+- The ARCHIST installer launcher performs availability, graphical-session, amd64 architecture and detected-storage inventory checks before opening Calamares. It never chooses or formats a disk automatically.
 - It displays an explicit disk/partition warning before handing control to the system installer.
 - The first-run Welcome dashboard is shown once for each new user profile and provides setup shortcuts.
 - Calamares and its Debian settings are included in the image. Partitioning, installation, bootloader setup and post-install first boot still require end-to-end interactive testing on virtual and physical machines.
@@ -24,7 +24,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 ## Applications and compatibility
 
-- ARCHIST Store is a custom searchable catalogue with category filtering and explicit APT or Flathub installation. It adds the Flathub per-user remote on first Flatpak install when needed. It is an alpha curated catalogue, not a complete Discover replacement.
+- ARCHIST Store is a custom searchable catalogue with category filtering, APT/Flatpak installed-state refresh, explicit install and uninstall actions, and per-user Flathub setup when needed. It is an alpha curated catalogue, not a complete Discover replacement.
 - ARCHIST Files provides directory browsing, hidden-file visibility, live filename filtering, address-bar navigation, back/forward history, create-folder, copy, move, rename, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface.
 - KDE Discover remains available as an alternative software center.
 - Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI associations and helpers for Steam/Proton and Waydroid/APK setup.
@@ -35,14 +35,14 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 - ARCHIST Security Center: UFW status and opt-in firewall enablement, home-folder archive backup and recovery guidance. It is not an antivirus product and does not yet implement system snapshots or rollback.
 - ARCHIST Update Center: APT update and full-upgrade actions with visible command output and explicit confirmation before installing upgrades.
-- ARCHIST Driver Center: PCI/USB inventory and fwupd firmware status. It does not install every proprietary GPU/Wi-Fi driver automatically.
+- ARCHIST Driver Center: background-safe PCI/GPU/Wi-Fi, USB/printer, Bluetooth, audio, input/touchpad and storage inventory plus fwupd firmware status. Common Debian firmware packages are included where available. It does not guarantee every proprietary GPU/Wi-Fi driver or install firmware updates automatically.
 - ARCHIST Diagnostics creates a read-only system and hardware report on the user's Desktop. Review it for private device/network details before sharing.
 
 ## Validation and remaining work
 
 - GitHub Actions validates shell/Python syntax, the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests.
-- These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support.
-- Boot/shutdown animation playback, recovery/rollback, full driver management and broad physical-hardware certification remain future work.
+- These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support. Installer storage inventory is diagnostic only; Calamares remains responsible for partition selection and validation.
+- KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds a companion quick-settings dashboard. Custom notification-daemon replacement, multi-tab file browsing and rich file previews remain future work. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.
 
 ARCHIST 9 is alpha software. Test in a virtual machine first, and back up important files before installing or changing disk partitions.

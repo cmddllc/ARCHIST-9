@@ -35,9 +35,11 @@ class Installer:
                                bg=CARD, fg=FG, font=("Noto Sans", 10),
                                wraplength=580)
         self.status.pack(fill="both", expand=True)
-        self.checks = self.preflight()
-        self.status.configure(text="\n".join(("✓  " if ok else "⚠  ") + label
-                                               for label, ok in self.checks))
+        self.checks, self.disks = self.preflight()
+        lines = [("✓  " if ok else "⚠  ") + label for label, ok in self.checks]
+        lines += ["", "Detected storage devices (choose carefully in Calamares):"]
+        lines += ["  •  " + item for item in (self.disks or ["No disk inventory available"])]
+        self.status.configure(text="\n".join(lines))
         foot = tk.Frame(root, bg=BG, padx=26, pady=18)
         foot.pack(fill="x")
         tk.Button(foot, text="Back to Live Desktop", command=root.destroy,
@@ -56,7 +58,17 @@ class Installer:
             ("System architecture: " + os.uname().machine, os.uname().machine in
              ("x86_64", "amd64")),
         ]
-        return checks
+        disks = []
+        try:
+            result = subprocess.run(["lsblk", "-dpno", "NAME,SIZE,MODEL,TYPE"],
+                                    text=True, capture_output=True, timeout=10)
+            if result.returncode == 0:
+                disks = [line.strip() for line in result.stdout.splitlines()
+                         if line.strip() and line.split()[-1] == "disk"]
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        checks.append(("At least one storage disk detected", bool(disks)))
+        return checks, disks
 
     def launch(self):
         command = shutil.which("calamares") or shutil.which("calamares-install-debian")

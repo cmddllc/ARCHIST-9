@@ -1,22 +1,87 @@
 #!/usr/bin/python3
-"""ARCHIST Driver Center: diagnostics and firmware updates, not a proprietary driver installer."""
-import tkinter as tk, subprocess, shutil, threading
-r=tk.Tk();r.title("ARCHIST Driver Center");r.geometry("820x560");r.configure(bg="#111827")
-tk.Label(r,text="ARCHIST DRIVER CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=22,pady=18)
-tk.Label(r,text="Hardware inventory, firmware status and driver troubleshooting.",fg="#9ca3af",bg="#111827").pack(anchor="w",padx=22)
-out=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat");out.pack(fill="both",expand=True,padx=22,pady=16)
-def show(cmd):
- out.insert("end","$ "+" ".join(cmd)+"\n")
- try:
-  p=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180);out.insert("end",p.stdout+"\n")
- except Exception as e:out.insert("end",str(e)+"\n")
-def fw():
- if shutil.which("fwupdmgr"):show(["fwupdmgr","get-devices"]);show(["fwupdmgr","get-updates"])
- else:show(["sh","-c","echo fwupd is not installed"])
-def scan():
- for c in [["lspci","-nnk"],["lsusb"],["rfkill","list"],["inxi","-Fxxx"]]:
-  if shutil.which(c[0]):show(c)
-bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=22,pady=12)
-tk.Button(bar,text="Scan Hardware",command=lambda:threading.Thread(target=scan,daemon=True).start(),bg="#263449",fg="white",relief="flat",padx=12,pady=8).pack(side="left",padx=4)
-tk.Button(bar,text="Check Firmware",command=lambda:threading.Thread(target=fw,daemon=True).start(),bg="#2563eb",fg="white",relief="flat",padx=12,pady=8).pack(side="left",padx=4)
-r.mainloop()
+"""ARCHIST Driver Center — safe hardware inventory and firmware diagnostics."""
+import queue
+import shutil
+import subprocess
+import threading
+import tkinter as tk
+
+BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
+
+
+class DriverCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Driver Center")
+        root.geometry("900x650")
+        root.minsize(700, 480)
+        root.configure(bg=BG)
+        self.events = queue.Queue()
+        tk.Label(root, text="ARCHIST DRIVER CENTER", font=("Noto Sans", 20, "bold"),
+                 fg=FG, bg=BG).pack(anchor="w", padx=22, pady=(18, 4))
+        tk.Label(root, text="Hardware inventory, connectivity, audio, input and firmware diagnostics.",
+                 fg=MUTED, bg=BG).pack(anchor="w", padx=22)
+        self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
+                              font=("DejaVu Sans Mono", 9), padx=12, pady=10)
+        self.output.pack(fill="both", expand=True, padx=22, pady=16)
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(fill="x", padx=22, pady=(0, 16))
+        tk.Button(bar, text="Scan Hardware", command=self.scan, bg=BLUE, fg="white",
+                  relief="flat", padx=13, pady=9).pack(side="left", padx=4)
+        tk.Button(bar, text="Check Firmware", command=self.firmware, bg="#34445c", fg="white",
+                  relief="flat", padx=13, pady=9).pack(side="left", padx=4)
+        self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
+        self.status.pack(side="right")
+        root.after(100, self.poll)
+        self.scan()
+
+    def run_group(self, title, commands):
+        self.events.put(("\n=== " + title + " ===\n", None))
+        for command in commands:
+            if not shutil.which(command[0]):
+                continue
+            self.events.put(("$ " + " ".join(command) + "\n", None))
+            try:
+                result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, timeout=90)
+                self.events.put((result.stdout or "(no output)\n", None))
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                self.events.put((str(exc) + "\n", None))
+        self.events.put((None, 0))
+
+    def start(self, title, commands):
+        if getattr(self, "busy", False):
+            return
+        self.busy = True
+        self.status.configure(text=title + "…")
+        threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
+
+    def scan(self):
+        commands = [
+            ["lspci", "-nnk"], ["lsusb"], ["lpstat", "-t"],
+            ["rfkill", "list"], ["bluetoothctl", "show"],
+            ["pactl", "info"], ["aplay", "-l"], ["libinput", "list-devices"],
+            ["uname", "-a"], ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"],
+        ]
+        self.start("Scanning hardware", commands)
+
+    def firmware(self):
+        self.start("Checking firmware", [["fwupdmgr", "get-devices"], ["fwupdmgr", "get-updates"]])
+
+    def poll(self):
+        try:
+            while True:
+                line, _code = self.events.get_nowait()
+                if line is None:
+                    self.busy = False
+                    self.status.configure(text="Scan complete")
+                elif line:
+                    self.output.insert("end", line)
+                    self.output.see("end")
+        except queue.Empty:
+            pass
+        self.root.after(100, self.poll)
+
+
+if __name__ == "__main__":
+    DriverCenter(tk.Tk()).root.mainloop()
