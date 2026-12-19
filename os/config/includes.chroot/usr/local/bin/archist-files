@@ -1,6 +1,5 @@
 #!/usr/bin/python3
-"""ARCHIST Files — graphical file browser with safe trash-first deletion."""
-import os
+"""ARCHIST Files — multi-tab graphical file browser with safe trash-first deletion."""
 import shutil
 import subprocess
 import time
@@ -12,63 +11,58 @@ BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
 FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
 
 
-class Files:
-    def __init__(self, root):
-        self.root = root
-        self.path = Path.home()
+class BrowserTab:
+    """One independent location, filter, visibility setting and navigation history."""
+
+    def __init__(self, app, frame, initial_path=None):
+        self.app = app
+        self.root = app.root
+        self.frame = frame
+        self.path = Path(initial_path or Path.home()).expanduser()
         self.history = [self.path]
         self.history_index = 0
         self.filter_text = tk.StringVar()
         self.show_hidden = tk.BooleanVar(value=False)
-        root.title("ARCHIST Files")
-        root.geometry("1100x720")
-        root.minsize(760, 500)
-        root.configure(bg=BG)
+        self.location = tk.StringVar(value=str(self.path))
         self.build()
         self.refresh()
 
     def build(self):
-        header = tk.Frame(self.root, bg=BG, padx=18, pady=14)
+        header = tk.Frame(self.frame, bg=BG, padx=16, pady=12)
         header.pack(fill="x")
         tk.Label(header, text="ARCHIST FILES", bg=BG, fg=FG,
-                 font=("Noto Sans", 20, "bold")).pack(side="left")
-        self.location = tk.StringVar()
+                 font=("Noto Sans", 18, "bold")).pack(side="left")
         address = tk.Entry(header, textvariable=self.location, bg=PANEL, fg=FG,
                            insertbackground=FG, relief="flat", font=("Noto Sans", 10))
-        address.pack(side="left", fill="x", expand=True, padx=18, ipady=9)
+        address.pack(side="left", fill="x", expand=True, padx=16, ipady=9)
         address.bind("<Return>", lambda _event: self.go())
-        self.filter_entry = tk.Entry(header, textvariable=self.filter_text, width=22,
-                                     bg=PANEL, fg=FG, insertbackground=FG,
-                                     relief="flat", font=("Noto Sans", 10))
-        self.filter_entry.pack(side="right", padx=(8, 0), ipady=9)
-        self.filter_entry.bind("<KeyRelease>", lambda _event: self.refresh())
+        address.bind("<Control-a>", lambda event: (address.select_range(0, "end"), "break"))
+        search = tk.Entry(header, textvariable=self.filter_text, width=20,
+                          bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
+                          font=("Noto Sans", 10))
+        search.pack(side="right", padx=(8, 0), ipady=9)
+        search.insert(0, "")
+        search.bind("<KeyRelease>", lambda _event: self.refresh())
 
-        toolbar = tk.Frame(self.root, bg=CARD, padx=12, pady=9)
+        toolbar = tk.Frame(self.frame, bg=CARD, padx=10, pady=8)
         toolbar.pack(fill="x")
         actions = [
-            ("Back", self.back), ("Forward", self.forward), ("Up", self.up), ("Home", self.home),
-            ("Refresh", self.refresh), ("New Folder", self.mkdir),
-            ("Copy", self.copy), ("Move", self.move), ("Rename", self.rename),
-            ("Move to Trash", self.trash), ("Preview", self.preview), ("Open", self.open_selected),
+            ("←", self.back), ("→", self.forward), ("↑ Up", self.up),
+            ("Home", self.home), ("Refresh", self.refresh),
+            ("New Folder", self.mkdir), ("Copy", self.copy),
+            ("Move", self.move), ("Rename", self.rename),
+            ("Trash", self.trash), ("Preview", self.preview), ("Open", self.open_selected),
         ]
         for label, action in actions:
             tk.Button(toolbar, text=label, command=action, bg=CARD, fg=FG,
                       activebackground=ACCENT, activeforeground="white",
-                      relief="flat", padx=9, pady=6, cursor="hand2").pack(side="left", padx=2)
+                      relief="flat", padx=8, pady=6, cursor="hand2").pack(side="left", padx=2)
         tk.Checkbutton(toolbar, text="Show hidden", variable=self.show_hidden,
                        command=self.refresh, bg=CARD, fg=FG, selectcolor=PANEL,
                        activebackground=CARD, activeforeground=FG).pack(side="right")
 
-        content = tk.Frame(self.root, bg=BG, padx=18, pady=14)
+        content = tk.Frame(self.frame, bg=BG, padx=16, pady=12)
         content.pack(fill="both", expand=True)
-        style = ttk.Style()
-        style.theme_use("clam")
-        style.configure("Treeview", background=PANEL, foreground=FG,
-                        fieldbackground=PANEL, rowheight=31, borderwidth=0)
-        style.configure("Treeview.Heading", background=CARD, foreground=FG,
-                        font=("Noto Sans", 9, "bold"), relief="flat")
-        style.map("Treeview", background=[("selected", ACCENT)],
-                  foreground=[("selected", "white")])
         self.tree = ttk.Treeview(content, columns=("type", "size", "modified"),
                                  show="tree headings", selectmode="browse")
         self.tree.heading("#0", text="Name")
@@ -85,10 +79,19 @@ class Files:
         self.tree.bind("<Double-1>", lambda _event: self.open_selected())
         self.tree.bind("<Return>", lambda _event: self.open_selected())
         self.tree.bind("<BackSpace>", lambda _event: self.up())
-
+        self.tree.bind("<Alt-Left>", lambda _event: self.back())
+        self.tree.bind("<Alt-Right>", lambda _event: self.forward())
         self.status = tk.StringVar()
-        tk.Label(self.root, textvariable=self.status, bg=BG, fg=MUTED,
-                 anchor="w", padx=20, pady=8, font=("Noto Sans", 9)).pack(fill="x")
+        tk.Label(self.frame, textvariable=self.status, bg=BG, fg=MUTED,
+                 anchor="w", padx=18, pady=7, font=("Noto Sans", 9)).pack(fill="x")
+
+    @staticmethod
+    def human_size(size):
+        value = float(size)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
 
     def refresh(self):
         try:
@@ -99,7 +102,9 @@ class Files:
             self.tree.delete(*self.tree.get_children())
             count = 0
             query = self.filter_text.get().strip().casefold()
-            for item in sorted(self.path.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold())):
+            entries = sorted(self.path.iterdir(),
+                             key=lambda item: (not item.is_dir(), item.name.casefold()))
+            for item in entries:
                 if not self.show_hidden.get() and item.name.startswith("."):
                     continue
                 if query and query not in item.name.casefold():
@@ -110,22 +115,16 @@ class Files:
                     kind = "Folder" if is_dir else (item.suffix.lower() or "File")
                     size = "—" if is_dir else self.human_size(stat.st_size)
                     modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(stat.st_mtime))
-                    self.tree.insert("", "end", iid=str(item), text=item.name,
+                    self.tree.insert("", "end", iid=str(item),
+                                     text=("📁  " if is_dir else "📄  ") + item.name,
                                      values=(kind, size, modified))
                     count += 1
                 except OSError:
                     continue
             self.status.set(f"{self.path}    •    {count} items")
-        except (OSError, PermissionError) as exc:
+            self.app.update_tab_title(self)
+        except (OSError, RuntimeError) as exc:
             messagebox.showerror("ARCHIST Files", str(exc), parent=self.root)
-
-    @staticmethod
-    def human_size(size):
-        value = float(size)
-        for unit in ("B", "KB", "MB", "GB", "TB"):
-            if value < 1024 or unit == "TB":
-                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
-            value /= 1024
 
     def selected(self):
         selection = self.tree.selection()
@@ -136,11 +135,10 @@ class Files:
             target = Path(target).expanduser().resolve(strict=True)
             if not target.is_dir():
                 raise NotADirectoryError(str(target))
-            if record:
+            if record and target != self.path:
                 del self.history[self.history_index + 1:]
-                if not self.history or self.history[-1] != target:
-                    self.history.append(target)
-                    self.history_index = len(self.history) - 1
+                self.history.append(target)
+                self.history_index = len(self.history) - 1
             self.path = target
             self.refresh()
         except (OSError, RuntimeError) as exc:
@@ -187,21 +185,22 @@ class Files:
         window.geometry("760x560")
         window.configure(bg=BG)
         if item.is_dir():
-            text = tk.Text(window, bg=PANEL, fg=FG, wrap="word", relief="flat")
-            text.pack(fill="both", expand=True, padx=12, pady=12)
+            view = tk.Text(window, bg=PANEL, fg=FG, wrap="word", relief="flat")
+            view.pack(fill="both", expand=True, padx=12, pady=12)
             try:
-                entries = sorted(item.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
-                text.insert("end", "Folder: " + str(item) + "\n\n")
-                text.insert("end", "\n".join(("📁 " if x.is_dir() else "📄 ") + x.name for x in entries[:500]))
+                entries = sorted(item.iterdir(), key=lambda path: (not path.is_dir(), path.name.casefold()))
+                view.insert("end", "Folder: " + str(item) + "\n\n")
+                view.insert("end", "\n".join(("📁 " if path.is_dir() else "📄 ") + path.name
+                                               for path in entries[:500]))
                 if len(entries) > 500:
-                    text.insert("end", "\n\n(Preview limited to first 500 entries.)")
+                    view.insert("end", "\n\n(Preview limited to first 500 entries.)")
             except OSError as exc:
-                text.insert("end", str(exc))
-            text.configure(state="disabled")
+                view.insert("end", str(exc))
+            view.configure(state="disabled")
             return
         try:
             if item.stat().st_size > 2 * 1024 * 1024:
-                raise ValueError("Preview is limited to files up to 2 MB. Open the file in its application instead.")
+                raise ValueError("Preview is limited to files up to 2 MB.")
             if item.suffix.lower() in (".png", ".gif", ".ppm"):
                 image = tk.PhotoImage(file=str(item))
                 label = tk.Label(window, image=image, bg=BG)
@@ -210,22 +209,26 @@ class Files:
                 return
             data = item.read_bytes()
             if b"\x00" in data:
-                raise ValueError("This looks like a binary file. Use Open to launch its associated application.")
-            content = data.decode("utf-8")
-            text = tk.Text(window, bg=PANEL, fg=FG, insertbackground=FG,
+                raise ValueError("Binary file: use Open to launch its associated application.")
+            view = tk.Text(window, bg=PANEL, fg=FG, insertbackground=FG,
                            wrap="word", relief="flat", font=("DejaVu Sans Mono", 9))
-            text.pack(fill="both", expand=True, padx=12, pady=12)
-            text.insert("1.0", content)
-            text.configure(state="disabled")
+            view.pack(fill="both", expand=True, padx=12, pady=12)
+            view.insert("1.0", data.decode("utf-8"))
+            view.configure(state="disabled")
         except (OSError, UnicodeError, tk.TclError, ValueError) as exc:
             window.destroy()
             messagebox.showinfo("Preview unavailable", str(exc), parent=self.root)
+
+    @staticmethod
+    def valid_name(name):
+        return bool(name and name not in (".", "..") and "/" not in name
+                    and "\\" not in name and "\x00" not in name)
 
     def mkdir(self):
         name = simpledialog.askstring("New folder", "Folder name:", parent=self.root)
         if not name:
             return
-        if name in (".", "..") or "/" in name or "\\x00" in name:
+        if not self.valid_name(name):
             messagebox.showwarning("Invalid name", "Enter a simple folder name.", parent=self.root)
             return
         try:
@@ -270,10 +273,11 @@ class Files:
         source = self.selected()
         if not source:
             return
-        name = simpledialog.askstring("Rename", "New name:", initialvalue=source.name, parent=self.root)
+        name = simpledialog.askstring("Rename", "New name:",
+                                      initialvalue=source.name, parent=self.root)
         if not name or name == source.name:
             return
-        if name in (".", "..") or "/" in name or "\\x00" in name:
+        if not self.valid_name(name):
             messagebox.showwarning("Invalid name", "Enter a simple file or folder name.", parent=self.root)
             return
         try:
@@ -295,7 +299,7 @@ class Files:
                                  parent=self.root)
             return
         if not messagebox.askyesno("Move to Trash",
-                                   f"Move “{source.name}” to Trash?\nYou can restore it later from Trash.",
+                                   f"Move “{source.name}” to Trash?\nYou can restore it later.",
                                    parent=self.root):
             return
         try:
@@ -308,6 +312,115 @@ class Files:
             messagebox.showerror("Move to Trash failed", str(exc), parent=self.root)
 
 
+class Files:
+    def __init__(self, root):
+        self.root = root
+        self.tabs = {}
+        root.title("ARCHIST Files")
+        root.geometry("1160x760")
+        root.minsize(800, 540)
+        root.configure(bg=BG)
+        self.build()
+        self.new_tab()
+        root.bind("<Control-t>", lambda _event: self.new_tab())
+        root.bind("<Control-w>", lambda _event: self.close_tab())
+        root.bind("<Control-Tab>", lambda _event: self.next_tab())
+        root.bind("<Control-Shift-Tab>", lambda _event: self.previous_tab())
+        root.bind("<Control-l>", lambda _event: self.focus_location())
+        root.bind("<Alt-Left>", lambda _event: self.active().back() if self.active() else None)
+        root.bind("<Alt-Right>", lambda _event: self.active().forward() if self.active() else None)
+        root.protocol("WM_DELETE_WINDOW", root.destroy)
+
+    def build(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Treeview", background=PANEL, foreground=FG,
+                        fieldbackground=PANEL, rowheight=31, borderwidth=0)
+        style.configure("Treeview.Heading", background=CARD, foreground=FG,
+                        font=("Noto Sans", 9, "bold"), relief="flat")
+        style.map("Treeview", background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        style.configure("Archist.TNotebook", background=BG, borderwidth=0)
+        style.configure("Archist.TNotebook.Tab", background=CARD, foreground=FG,
+                        padding=(16, 9), font=("Noto Sans", 9, "bold"))
+        style.map("Archist.TNotebook.Tab",
+                  background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        bar = tk.Frame(root=self.root, bg=BG, padx=14, pady=8)
+        bar.pack(fill="x")
+        tk.Label(bar, text="ARCHIST FILES", bg=BG, fg=FG,
+                 font=("Noto Sans", 17, "bold")).pack(side="left")
+        tk.Button(bar, text="+ New Tab", command=self.new_tab, bg=ACCENT, fg="white",
+                  activebackground=ACCENT, relief="flat", padx=14, pady=7,
+                  cursor="hand2").pack(side="right")
+        self.notebook = ttk.Notebook(self.root, style="Archist.TNotebook")
+        self.notebook.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        self.notebook.bind("<<NotebookTabChanged>>", lambda _event: None)
+        self.notebook.bind("<Button-2>", self.close_clicked_tab)
+
+    def active(self):
+        selected = self.notebook.select()
+        return self.tabs.get(selected)
+
+    def new_tab(self, path=None):
+        frame = tk.Frame(self.notebook, bg=BG)
+        tab = BrowserTab(self, frame, path)
+        self.notebook.add(frame, text="Home")
+        key = str(frame)
+        self.tabs[key] = tab
+        self.notebook.select(frame)
+        self.update_tab_title(tab)
+        return tab
+
+    def update_tab_title(self, tab):
+        key = str(tab.frame)
+        if key not in self.tabs:
+            return
+        name = tab.path.name or str(tab.path)
+        self.notebook.tab(tab.frame, text=name[:24])
+
+    def close_tab(self):
+        selected = self.notebook.select()
+        if not selected:
+            return
+        if len(self.tabs) == 1:
+            self.new_tab()
+            selected = next((key for key in self.tabs if key != str(self.notebook.select())), selected)
+            # Keep at least one tab; closing the old tab leaves the new one active.
+        tab = self.tabs.pop(selected, None)
+        if tab:
+            self.notebook.forget(tab.frame)
+            tab.frame.destroy()
+
+    def close_clicked_tab(self, event):
+        index = self.notebook.index(f"@{event.x},{event.y}")
+        if index >= 0:
+            self.notebook.select(index)
+            self.close_tab()
+
+    def next_tab(self):
+        count = len(self.tabs)
+        if count > 1:
+            self.notebook.select((self.notebook.index("current") + 1) % count)
+
+    def previous_tab(self):
+        count = len(self.tabs)
+        if count > 1:
+            self.notebook.select((self.notebook.index("current") - 1) % count)
+
+    def focus_location(self):
+        tab = self.active()
+        if tab:
+            for child in tab.frame.winfo_children():
+                if isinstance(child, tk.Frame):
+                    for widget in child.winfo_children():
+                        if isinstance(widget, tk.Entry) and widget.cget("textvariable") == str(tab.location):
+                            widget.focus_set()
+                            widget.selection_range(0, "end")
+                            return
+
+
 if __name__ == "__main__":
-    app = Files(tk.Tk())
-    app.root.mainloop()
+    app = tk.Tk()
+    Files(app)
+    app.mainloop()

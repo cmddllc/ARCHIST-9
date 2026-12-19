@@ -25,7 +25,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 ## Applications and compatibility
 
 - ARCHIST Store is a custom searchable catalogue with category filtering, APT/Flatpak installed-state refresh, explicit install and uninstall actions, and per-user Flathub setup when needed. It is an alpha curated catalogue, not a complete Discover replacement.
-- ARCHIST Files provides directory browsing, hidden-file visibility, live filename filtering, address-bar navigation, back/forward history, create-folder, copy, move, rename, text/image/folder preview for small supported files, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface. Multi-tab browsing remains future work.
+- ARCHIST Files provides multi-tab browsing with independent folder locations and back/forward histories per tab, keyboard shortcuts (new/close/switch tabs and address focus), hidden-file visibility, live filename filtering, address-bar navigation, create-folder, copy, move, rename, text/image/folder preview for small supported files, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface.
 - KDE Discover remains available as an alternative software center.
 - Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI associations and helpers for Steam/Proton and Waydroid/APK setup.
 - Steam/Proton and Waydroid are optional and depend on repositories, kernel support, graphics drivers and hardware.
@@ -42,7 +42,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 - GitHub Actions validates shell/Python syntax, the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests.
 - These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support. Installer storage inventory is diagnostic only; Calamares remains responsible for partition selection and validation.
-- KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds Wi-Fi/Bluetooth controls and audio/brightness sliders where supported. A separate ARCHIST notification daemon is intentionally not introduced; KDE's native notification center remains in use. Multi-tab file browsing remains future work. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
+- KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds Wi-Fi/Bluetooth controls and audio/brightness sliders where supported. A separate ARCHIST notification daemon is intentionally not introduced; KDE's native notification center remains in use. Multi-tab file browsing is implemented; interactive desktop verification remains outstanding. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.
 
 ARCHIST 9 is alpha software. Test in a virtual machine first, and back up important files before installing or changing disk partitions.
