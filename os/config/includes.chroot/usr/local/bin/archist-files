@@ -79,6 +79,8 @@ class BrowserTab:
         self.tree.bind("<Double-1>", lambda _event: self.open_selected())
         self.tree.bind("<Return>", lambda _event: self.open_selected())
         self.tree.bind("<BackSpace>", lambda _event: self.up())
+        self.tree.bind("<Button-3>", self.context_menu)
+        self.tree.bind("<Button-2>", self.context_menu)
         self.tree.bind("<Alt-Left>", lambda _event: self.back())
         self.tree.bind("<Alt-Right>", lambda _event: self.forward())
         self.status = tk.StringVar()
@@ -129,6 +131,24 @@ class BrowserTab:
     def selected(self):
         selection = self.tree.selection()
         return Path(selection[0]) if selection else None
+
+    def context_menu(self, event):
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.tree.selection_set(row)
+            self.tree.focus(row)
+        menu = tk.Menu(self.root, tearoff=False, bg=PANEL, fg=FG,
+                       activebackground=ACCENT, activeforeground="white")
+        menu.add_command(label="Open", command=self.open_selected)
+        menu.add_command(label="Preview", command=self.preview)
+        menu.add_separator()
+        menu.add_command(label="Copy to…", command=self.copy)
+        menu.add_command(label="Move to…", command=self.move)
+        menu.add_command(label="Rename…", command=self.rename)
+        menu.add_command(label="Move to Trash…", command=self.trash)
+        if self.selected():
+            menu.tk_popup(event.x_root, event.y_root)
+        return "break"
 
     def navigate(self, target, record=True):
         try:
@@ -327,6 +347,10 @@ class Files:
         root.bind("<Control-Tab>", lambda _event: self.next_tab())
         root.bind("<Control-Shift-Tab>", lambda _event: self.previous_tab())
         root.bind("<Control-l>", lambda _event: self.focus_location())
+        root.bind("<Control-n>", lambda _event: self.active().mkdir() if self.active() else None)
+        root.bind("<F2>", lambda _event: self.active().rename() if self.active() else None)
+        root.bind("<Delete>", lambda _event: self.active().trash() if self.active() else None)
+        root.bind("<F5>", lambda _event: self.active().refresh() if self.active() else None)
         root.bind("<Alt-Left>", lambda _event: self.active().back() if self.active() else None)
         root.bind("<Alt-Right>", lambda _event: self.active().forward() if self.active() else None)
         root.protocol("WM_DELETE_WINDOW", root.destroy)
