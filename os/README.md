@@ -25,7 +25,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 ## Applications and compatibility
 
 - ARCHIST Store is a custom searchable catalogue with category filtering and explicit APT or Flathub installation. It adds the Flathub per-user remote on first Flatpak install when needed. It is an alpha curated catalogue, not a complete Discover replacement.
-- ARCHIST Files provides directory browsing, hidden-file visibility, path navigation, create-folder, copy, move, rename, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface.
+- ARCHIST Files provides directory browsing, hidden-file visibility, live filename filtering, address-bar navigation, back/forward history, create-folder, copy, move, rename, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface.
 - KDE Discover remains available as an alternative software center.
 - Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI associations and helpers for Steam/Proton and Waydroid/APK setup.
 - Steam/Proton and Waydroid are optional and depend on repositories, kernel support, graphics drivers and hardware.

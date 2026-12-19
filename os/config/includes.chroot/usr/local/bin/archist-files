@@ -16,6 +16,9 @@ class Files:
     def __init__(self, root):
         self.root = root
         self.path = Path.home()
+        self.history = [self.path]
+        self.history_index = 0
+        self.filter_text = tk.StringVar()
         self.show_hidden = tk.BooleanVar(value=False)
         root.title("ARCHIST Files")
         root.geometry("1100x720")
@@ -34,11 +37,16 @@ class Files:
                            insertbackground=FG, relief="flat", font=("Noto Sans", 10))
         address.pack(side="left", fill="x", expand=True, padx=18, ipady=9)
         address.bind("<Return>", lambda _event: self.go())
+        self.filter_entry = tk.Entry(header, textvariable=self.filter_text, width=22,
+                                     bg=PANEL, fg=FG, insertbackground=FG,
+                                     relief="flat", font=("Noto Sans", 10))
+        self.filter_entry.pack(side="right", padx=(8, 0), ipady=9)
+        self.filter_entry.bind("<KeyRelease>", lambda _event: self.refresh())
 
         toolbar = tk.Frame(self.root, bg=CARD, padx=12, pady=9)
         toolbar.pack(fill="x")
         actions = [
-            ("Back", self.back), ("Up", self.up), ("Home", self.home),
+            ("Back", self.back), ("Forward", self.forward), ("Up", self.up), ("Home", self.home),
             ("Refresh", self.refresh), ("New Folder", self.mkdir),
             ("Copy", self.copy), ("Move", self.move), ("Rename", self.rename),
             ("Move to Trash", self.trash), ("Open", self.open_selected),
@@ -90,8 +98,11 @@ class Files:
             self.location.set(str(self.path))
             self.tree.delete(*self.tree.get_children())
             count = 0
+            query = self.filter_text.get().strip().casefold()
             for item in sorted(self.path.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold())):
                 if not self.show_hidden.get() and item.name.startswith("."):
+                    continue
+                if query and query not in item.name.casefold():
                     continue
                 try:
                     stat = item.stat()
@@ -120,36 +131,47 @@ class Files:
         selection = self.tree.selection()
         return Path(selection[0]) if selection else None
 
-    def go(self):
-        target = Path(self.location.get()).expanduser()
-        if target.exists() and target.is_dir():
+    def navigate(self, target, record=True):
+        try:
+            target = Path(target).expanduser().resolve(strict=True)
+            if not target.is_dir():
+                raise NotADirectoryError(str(target))
+            if record:
+                del self.history[self.history_index + 1:]
+                if not self.history or self.history[-1] != target:
+                    self.history.append(target)
+                    self.history_index = len(self.history) - 1
             self.path = target
             self.refresh()
-        else:
-            messagebox.showwarning("Invalid location", "That folder does not exist or cannot be opened.", parent=self.root)
+        except (OSError, RuntimeError) as exc:
+            messagebox.showwarning("Cannot open folder", str(exc), parent=self.root)
+
+    def go(self):
+        self.navigate(self.location.get())
 
     def back(self):
-        if len(self.history) > 1:
-            self.history.pop()
-            self.path = self.history.pop()
-            self.refresh()
+        if self.history_index > 0:
+            self.history_index -= 1
+            self.navigate(self.history[self.history_index], record=False)
+
+    def forward(self):
+        if self.history_index + 1 < len(self.history):
+            self.history_index += 1
+            self.navigate(self.history[self.history_index], record=False)
 
     def up(self):
         if self.path.parent != self.path:
-            self.path = self.path.parent
-            self.refresh()
+            self.navigate(self.path.parent)
 
     def home(self):
-        self.path = Path.home()
-        self.refresh()
+        self.navigate(Path.home())
 
     def open_selected(self):
         item = self.selected()
         if not item:
             return
         if item.is_dir():
-            self.path = item
-            self.refresh()
+            self.navigate(item)
         else:
             try:
                 subprocess.Popen(["xdg-open", str(item)], start_new_session=True)
@@ -245,5 +267,4 @@ class Files:
 
 if __name__ == "__main__":
     app = Files(tk.Tk())
-    app.history = [app.path]
     app.root.mainloop()
