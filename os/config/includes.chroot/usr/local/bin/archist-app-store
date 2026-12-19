@@ -77,15 +77,38 @@ class Store:
         for col, label in (("category", "Category"), ("apt", "APT package"),
                            ("flatpak", "Flatpak ID"), ("installed", "Installed")):
             self.tree.heading(col, text=label)
-        self.tree.column("#0", width=190)
-        self.tree.column("category", width=120, stretch=False)
-        self.tree.column("apt", width=150, stretch=False)
-        self.tree.column("flatpak", width=250)
-        self.tree.column("installed", width=105, stretch=False)
+        self.tree.column("#0", width=155, minwidth=125)
+        self.tree.column("category", width=90, minwidth=75, stretch=False)
+        self.tree.column("apt", width=110, minwidth=90, stretch=False)
+        self.tree.column("flatpak", width=155, minwidth=120)
+        self.tree.column("installed", width=75, minwidth=65, stretch=False)
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         self.tree.pack(side="left", fill="both", expand=True)
-        scroll.pack(side="right", fill="y")
+        scroll.pack(side="left", fill="y")
+        details = tk.Frame(body, bg=CARD, padx=16, pady=16, width=218)
+        details.pack(side="right", fill="y", padx=(12, 0))
+        details.pack_propagate(False)
+        tk.Label(details, text="APP DETAILS", bg=CARD, fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w")
+        self.detail_name = tk.Label(details, text="Choose an app", bg=CARD, fg=FG,
+                 font=("Noto Sans", 15, "bold"), wraplength=185, justify="left")
+        self.detail_name.pack(anchor="w", pady=(12, 8))
+        self.detail_category = tk.Label(details, text="Select an application to view package details.",
+                 bg=CARD, fg=MUTED, font=("Noto Sans", 9), wraplength=185, justify="left")
+        self.detail_category.pack(anchor="w", pady=4)
+        self.detail_apt = tk.Label(details, text="", bg=CARD, fg=FG,
+                 font=("Noto Sans", 9), wraplength=185, justify="left")
+        self.detail_apt.pack(anchor="w", pady=7)
+        self.detail_flatpak = tk.Label(details, text="", bg=CARD, fg=FG,
+                 font=("Noto Sans", 9), wraplength=185, justify="left")
+        self.detail_flatpak.pack(anchor="w", pady=7)
+        self.detail_installed = tk.Label(details, text="", bg=CARD, fg=FG,
+                 font=("Noto Sans", 9, "bold"), wraplength=185, justify="left")
+        self.detail_installed.pack(anchor="w", pady=10)
+        tk.Label(details, text="Install/remove actions require confirmation.",
+                 bg=CARD, fg=MUTED, font=("Noto Sans", 8),
+                 wraplength=185, justify="left").pack(anchor="w", side="bottom")
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
         self.tree.bind("<Double-1>", lambda _event: self.install("apt"))
         footer = tk.Frame(self.root, bg=BG, padx=26, pady=14)
@@ -119,6 +142,21 @@ class Store:
             self.tree.insert("", "end", iid=name, text=name,
                              values=(group, apt, flatpak, self.installed_label(row)))
         self.selected = None
+        self.show_details(None)
+
+    def show_details(self, row):
+        if row is None:
+            self.detail_name.configure(text="Choose an app")
+            self.detail_category.configure(text="Select an application to view package details.")
+            self.detail_apt.configure(text="")
+            self.detail_flatpak.configure(text="")
+            self.detail_installed.configure(text="")
+            return
+        self.detail_name.configure(text=row[0])
+        self.detail_category.configure(text="Category: " + row[1])
+        self.detail_apt.configure(text="APT package\\n" + row[2])
+        self.detail_flatpak.configure(text="Flatpak ID\\n" + row[3])
+        self.detail_installed.configure(text="Installed via: " + self.installed_label(row))
 
     def on_select(self, _event=None):
         ids = self.tree.selection()
@@ -126,6 +164,7 @@ class Store:
         if self.selected:
             row = next(x for x in CATALOG if x[0] == self.selected)
             self.status.set(self.selected + " — " + self.installed_label(row))
+            self.show_details(row)
 
     def set_busy(self, busy, message):
         self.busy = busy
