@@ -25,7 +25,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 ## Applications and compatibility
 
 - ARCHIST Store is a custom searchable catalogue with category filtering, APT/Flatpak installed-state refresh, explicit install and uninstall actions, and per-user Flathub setup when needed. It is an alpha curated catalogue, not a complete Discover replacement.
-- ARCHIST Files provides directory browsing, hidden-file visibility, live filename filtering, address-bar navigation, back/forward history, create-folder, copy, move, rename, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface.
+- ARCHIST Files provides directory browsing, hidden-file visibility, live filename filtering, address-bar navigation, back/forward history, create-folder, copy, move, rename, text/image/folder preview for small supported files, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface. Multi-tab browsing remains future work.
 - KDE Discover remains available as an alternative software center.
 - Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI associations and helpers for Steam/Proton and Waydroid/APK setup.
 - Steam/Proton and Waydroid are optional and depend on repositories, kernel support, graphics drivers and hardware.
@@ -33,7 +33,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 ## ARCHIST system tools
 
-- ARCHIST Security Center: UFW status and opt-in firewall enablement, home-folder archive backup and recovery guidance. It is not an antivirus product and does not yet implement system snapshots or rollback.
+- ARCHIST Security Center: UFW status and opt-in firewall enablement, package audit, home-folder archive backup and safe restore of missing regular files (existing files are never overwritten). It is not an antivirus product and does not yet implement system snapshots or update rollback.
 - ARCHIST Update Center: APT update and full-upgrade actions with visible command output and explicit confirmation before installing upgrades.
 - ARCHIST Driver Center: background-safe PCI/GPU/Wi-Fi, USB/printer, Bluetooth, audio, input/touchpad and storage inventory plus fwupd firmware status. Common Debian firmware packages are included where available. It does not guarantee every proprietary GPU/Wi-Fi driver or install firmware updates automatically.
 - ARCHIST Diagnostics creates a read-only system and hardware report on the user's Desktop. Review it for private device/network details before sharing.

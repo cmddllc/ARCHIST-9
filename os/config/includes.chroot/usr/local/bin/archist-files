@@ -49,7 +49,7 @@ class Files:
             ("Back", self.back), ("Forward", self.forward), ("Up", self.up), ("Home", self.home),
             ("Refresh", self.refresh), ("New Folder", self.mkdir),
             ("Copy", self.copy), ("Move", self.move), ("Rename", self.rename),
-            ("Move to Trash", self.trash), ("Open", self.open_selected),
+            ("Move to Trash", self.trash), ("Preview", self.preview), ("Open", self.open_selected),
         ]
         for label, action in actions:
             tk.Button(toolbar, text=label, command=action, bg=CARD, fg=FG,
@@ -177,6 +177,49 @@ class Files:
                 subprocess.Popen(["xdg-open", str(item)], start_new_session=True)
             except OSError as exc:
                 messagebox.showerror("Open failed", str(exc), parent=self.root)
+
+    def preview(self):
+        item = self.selected()
+        if not item:
+            return
+        window = tk.Toplevel(self.root)
+        window.title("Preview — " + item.name)
+        window.geometry("760x560")
+        window.configure(bg=BG)
+        if item.is_dir():
+            text = tk.Text(window, bg=PANEL, fg=FG, wrap="word", relief="flat")
+            text.pack(fill="both", expand=True, padx=12, pady=12)
+            try:
+                entries = sorted(item.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
+                text.insert("end", "Folder: " + str(item) + "\\n\\n")
+                text.insert("end", "\\n".join(("📁 " if x.is_dir() else "📄 ") + x.name for x in entries[:500]))
+                if len(entries) > 500:
+                    text.insert("end", "\\n\\n(Preview limited to first 500 entries.)")
+            except OSError as exc:
+                text.insert("end", str(exc))
+            text.configure(state="disabled")
+            return
+        try:
+            if item.stat().st_size > 2 * 1024 * 1024:
+                raise ValueError("Preview is limited to files up to 2 MB. Open the file in its application instead.")
+            if item.suffix.lower() in (".png", ".gif", ".ppm"):
+                image = tk.PhotoImage(file=str(item))
+                label = tk.Label(window, image=image, bg=BG)
+                label.image = image
+                label.pack(expand=True, padx=12, pady=12)
+                return
+            data = item.read_bytes()
+            if b"\\x00" in data:
+                raise ValueError("This looks like a binary file. Use Open to launch its associated application.")
+            content = data.decode("utf-8")
+            text = tk.Text(window, bg=PANEL, fg=FG, insertbackground=FG,
+                           wrap="word", relief="flat", font=("DejaVu Sans Mono", 9))
+            text.pack(fill="both", expand=True, padx=12, pady=12)
+            text.insert("1.0", content)
+            text.configure(state="disabled")
+        except (OSError, UnicodeError, tk.TclError, ValueError) as exc:
+            window.destroy()
+            messagebox.showinfo("Preview unavailable", str(exc), parent=self.root)
 
     def mkdir(self):
         name = simpledialog.askstring("New folder", "Folder name:", parent=self.root)

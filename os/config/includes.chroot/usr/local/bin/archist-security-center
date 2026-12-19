@@ -1,36 +1,152 @@
 #!/usr/bin/python3
-"""ARCHIST Security Center: status, firewall and maintenance entry points."""
-import tkinter as tk, subprocess, shutil, os
-from tkinter import messagebox
-def run(cmd):
- try:return subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120).stdout
- except Exception as e:return str(e)
-r=tk.Tk();r.title("ARCHIST Security Center");r.geometry("760x560");r.configure(bg="#111827")
-tk.Label(r,text="SECURITY & RECOVERY CENTER",font=("Segoe UI",20,"bold"),fg="white",bg="#111827").pack(anchor="w",padx=24,pady=(22,4))
-tk.Label(r,text="Review protection status and create a personal backup.",fg="#9ca3af",bg="#111827").pack(anchor="w",padx=24,pady=(0,16))
-box=tk.Text(r,bg="#1f2937",fg="#e5e7eb",relief="flat",height=10,wrap="word");box.pack(fill="both",expand=True,padx=24)
-fw=run(["ufw","status","verbose"]) if shutil.which("ufw") else "UFW is not installed."
-box.insert("end","FIREWALL\n"+fw+"\n\nSYSTEM\n"+run(["uname","-srmo"])+"\n"+run(["df","-h","/"])+"\n\n")
-box.configure(state="disabled")
-def firewall():
- if not messagebox.askyesno("Enable firewall","Enable UFW with default deny incoming and allow outgoing? This may affect services reachable from this computer."):return
- out=run(["pkexec","ufw","default","deny","incoming"])
- out+=run(["pkexec","ufw","default","allow","outgoing"])
- out+=run(["pkexec","ufw","--force","enable"])
- messagebox.showinfo("Firewall",out[-1800:])
-def backup():
- from tkinter import filedialog
- import tarfile,datetime
- dest=filedialog.asksaveasfilename(defaultextension=".tar.gz",initialfile="ARCHIST-Home-Backup.tar.gz",filetypes=[("Compressed backup","*.tar.gz")])
- if not dest:return
- home=os.path.expanduser("~")
- try:
-  with tarfile.open(dest,"w:gz") as t:t.add(home,arcname="home",filter=lambda x:None if any(z in x.name.split(os.sep) for z in [".cache",".local/share/Trash"]) else x)
-  messagebox.showinfo("Backup complete","Backup created. Store a second copy on another drive.\n"+dest)
- except Exception as e:messagebox.showerror("Backup failed",str(e))
-def recovery():
- messagebox.showinfo("Recovery guidance","ARCHIST Alpha does not yet provide transactional rollback. Back up personal files, boot a live USB, inspect disks before repair, and avoid formatting partitions unless you are certain.")
-bar=tk.Frame(r,bg="#111827");bar.pack(fill="x",padx=24,pady=18)
-for label,fn in [("Enable Firewall",firewall),("Back Up Home Folder",backup),("Recovery Guidance",recovery)]:
- tk.Button(bar,text=label,command=fn,bg="#263449",fg="white",relief="flat",padx=12,pady=9).pack(side="left",padx=5)
-r.mainloop()
+"""ARCHIST Security Center — firewall status, home backup and safe restore."""
+import os
+import shutil
+import subprocess
+import tarfile
+import tkinter as tk
+from pathlib import Path, PurePosixPath
+from tkinter import filedialog, messagebox
+
+BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
+HOME = Path.home()
+
+
+def run(args, timeout=60):
+    try:
+        result = subprocess.run(args, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=timeout)
+        return result.stdout.strip() or ("Exit code: " + str(result.returncode))
+    except (OSError, subprocess.SubprocessError) as exc:
+        return str(exc)
+
+
+class SecurityCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Security & Recovery Center")
+        root.geometry("820x620")
+        root.minsize(680, 480)
+        root.configure(bg=BG)
+        tk.Label(root, text="SECURITY & RECOVERY CENTER", font=("Noto Sans", 19, "bold"),
+                 fg=FG, bg=BG).pack(anchor="w", padx=24, pady=(20, 4))
+        tk.Label(root, text="Firewall, system audit and personal-file backup tools.",
+                 fg=MUTED, bg=BG).pack(anchor="w", padx=24, pady=(0, 14))
+        self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
+                              font=("DejaVu Sans Mono", 9), padx=12, pady=10)
+        self.output.pack(fill="both", expand=True, padx=24, pady=8)
+        self.output.insert("end", "FIREWALL\n" + run(["ufw", "status", "verbose"]) +
+                           "\n\nSYSTEM AUDIT\n" + run(["uname", "-srmo"]) +
+                           "\n" + run(["df", "-h", "/"]) +
+                           "\n\nPACKAGE AUDIT\n" + run(["dpkg", "--audit"]))
+        self.output.configure(state="disabled")
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(fill="x", padx=20, pady=16)
+        actions = (("Enable Firewall", self.firewall), ("Back Up Home", self.backup),
+                   ("Restore Backup", self.restore), ("Recovery Guidance", self.recovery))
+        for label, action in actions:
+            tk.Button(bar, text=label, command=action, bg="#263449", fg="white",
+                      relief="flat", padx=10, pady=9).pack(side="left", padx=4)
+
+    def firewall(self):
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Unavailable", "PolicyKit (pkexec) is not installed.", parent=self.root)
+            return
+        if not messagebox.askyesno("Enable firewall",
+                "Set UFW to deny incoming and allow outgoing connections, then enable it? "
+                "This may affect services reachable from this computer.", parent=self.root):
+            return
+        commands = (["pkexec", "ufw", "default", "deny", "incoming"],
+                    ["pkexec", "ufw", "default", "allow", "outgoing"],
+                    ["pkexec", "ufw", "--force", "enable"])
+        results = []
+        for command in commands:
+            result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, timeout=120)
+            results.append(result.stdout.strip())
+            if result.returncode:
+                messagebox.showerror("Firewall setup stopped",
+                    "\\n".join(results) + "\\n\\nA command failed; later firewall steps were not run.",
+                    parent=self.root)
+                return
+        messagebox.showinfo("Firewall", "\\n".join(results), parent=self.root)
+
+    def backup(self):
+        dest = filedialog.asksaveasfilename(parent=self.root, defaultextension=".tar.gz",
+            initialfile="ARCHIST-Home-Backup.tar.gz",
+            filetypes=[("Compressed backup", "*.tar.gz")])
+        if not dest:
+            return
+        excluded = {".cache", "Trash"}
+        def keep(member):
+            parts = Path(member.name).parts
+            if any(part in excluded for part in parts):
+                return None
+            if ".local" in parts and "share" in parts and "Trash" in parts:
+                return None
+            return member
+        try:
+            with tarfile.open(dest, "w:gz") as archive:
+                archive.add(str(HOME), arcname="home", filter=keep)
+            messagebox.showinfo("Backup complete",
+                "Personal home-folder backup created. Keep another copy on a separate drive.\\n" + dest,
+                parent=self.root)
+        except (OSError, tarfile.TarError) as exc:
+            messagebox.showerror("Backup failed", str(exc), parent=self.root)
+
+    def restore(self):
+        source = filedialog.askopenfilename(parent=self.root,
+            filetypes=[("ARCHIST home backup", "*.tar.gz"), ("All files", "*")])
+        if not source:
+            return
+        if not messagebox.askyesno("Restore personal files",
+                "Restore files from this archive into your home folder? Existing files will NOT be overwritten. "
+                "Only regular files and directories under the archive's home/ folder are accepted.",
+                icon="warning", parent=self.root):
+            return
+        restored = skipped = 0
+        try:
+            with tarfile.open(source, "r:gz") as archive:
+                members = archive.getmembers()
+                safe = []
+                for member in members:
+                    name = PurePosixPath(member.name)
+                    if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "home":
+                        raise ValueError("Unsafe archive path: " + member.name)
+                    if not (member.isdir() or member.isfile()):
+                        raise ValueError("Links and special files are not allowed: " + member.name)
+                    safe.append(member)
+                for member in safe:
+                    relative = Path(*PurePosixPath(member.name).parts[1:])
+                    target = (HOME / relative).resolve()
+                    if target != HOME and HOME not in target.parents:
+                        raise ValueError("Archive path escapes the home folder.")
+                    if member.isdir():
+                        target.mkdir(parents=True, exist_ok=True)
+                    else:
+                        if target.exists():
+                            skipped += 1
+                            continue
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        stream = archive.extractfile(member)
+                        if stream is None:
+                            skipped += 1
+                            continue
+                        with stream, target.open("xb") as output:
+                            shutil.copyfileobj(stream, output)
+                        restored += 1
+            messagebox.showinfo("Restore complete",
+                "Restored files: " + str(restored) + "\\nSkipped existing files: " + str(skipped),
+                parent=self.root)
+        except (OSError, tarfile.TarError, ValueError) as exc:
+            messagebox.showerror("Restore failed", str(exc), parent=self.root)
+
+    def recovery(self):
+        messagebox.showinfo("Recovery guidance",
+            "ARCHIST Alpha does not yet provide transactional system snapshots or update rollback. "
+            "For a system repair, boot a live USB, inspect disks carefully, back up personal files, "
+            "and use Calamares only when you understand the partition changes.", parent=self.root)
+
+
+if __name__ == "__main__":
+    SecurityCenter(tk.Tk()).root.mainloop()
