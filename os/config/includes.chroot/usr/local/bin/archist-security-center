@@ -66,10 +66,10 @@ class SecurityCenter:
             results.append(result.stdout.strip())
             if result.returncode:
                 messagebox.showerror("Firewall setup stopped",
-                    "\\n".join(results) + "\\n\\nA command failed; later firewall steps were not run.",
+                    "\n".join(results) + "\n\nA command failed; later firewall steps were not run.",
                     parent=self.root)
                 return
-        messagebox.showinfo("Firewall", "\\n".join(results), parent=self.root)
+        messagebox.showinfo("Firewall", "\n".join(results), parent=self.root)
 
     def backup(self):
         dest = filedialog.asksaveasfilename(parent=self.root, defaultextension=".tar.gz",
@@ -82,14 +82,14 @@ class SecurityCenter:
             parts = Path(member.name).parts
             if any(part in excluded for part in parts):
                 return None
-            if ".local" in parts and "share" in parts and "Trash" in parts:
+            if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
                 return None
             return member
         try:
             with tarfile.open(dest, "w:gz") as archive:
                 archive.add(str(HOME), arcname="home", filter=keep)
             messagebox.showinfo("Backup complete",
-                "Personal home-folder backup created. Keep another copy on a separate drive.\\n" + dest,
+                "Personal home-folder backup created. Keep another copy on a separate drive.\n" + dest,
                 parent=self.root)
         except (OSError, tarfile.TarError) as exc:
             messagebox.showerror("Backup failed", str(exc), parent=self.root)
@@ -136,7 +136,7 @@ class SecurityCenter:
                             shutil.copyfileobj(stream, output)
                         restored += 1
             messagebox.showinfo("Restore complete",
-                "Restored files: " + str(restored) + "\\nSkipped existing files: " + str(skipped),
+                "Restored files: " + str(restored) + "\nSkipped existing files: " + str(skipped),
                 parent=self.root)
         except (OSError, tarfile.TarError, ValueError) as exc:
             messagebox.showerror("Restore failed", str(exc), parent=self.root)

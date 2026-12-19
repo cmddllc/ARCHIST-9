@@ -191,10 +191,10 @@ class Files:
             text.pack(fill="both", expand=True, padx=12, pady=12)
             try:
                 entries = sorted(item.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
-                text.insert("end", "Folder: " + str(item) + "\\n\\n")
-                text.insert("end", "\\n".join(("📁 " if x.is_dir() else "📄 ") + x.name for x in entries[:500]))
+                text.insert("end", "Folder: " + str(item) + "\n\n")
+                text.insert("end", "\n".join(("📁 " if x.is_dir() else "📄 ") + x.name for x in entries[:500]))
                 if len(entries) > 500:
-                    text.insert("end", "\\n\\n(Preview limited to first 500 entries.)")
+                    text.insert("end", "\n\n(Preview limited to first 500 entries.)")
             except OSError as exc:
                 text.insert("end", str(exc))
             text.configure(state="disabled")
@@ -209,7 +209,7 @@ class Files:
                 label.pack(expand=True, padx=12, pady=12)
                 return
             data = item.read_bytes()
-            if b"\\x00" in data:
+            if b"\x00" in data:
                 raise ValueError("This looks like a binary file. Use Open to launch its associated application.")
             content = data.decode("utf-8")
             text = tk.Text(window, bg=PANEL, fg=FG, insertbackground=FG,
