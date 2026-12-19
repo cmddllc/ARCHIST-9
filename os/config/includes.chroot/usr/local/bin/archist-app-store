@@ -153,7 +153,7 @@ class Store:
                 pass
             if shutil.which("flatpak"):
                 try:
-                    result = subprocess.run(["flatpak", "list", "--app", "--columns=application"],
+                    result = subprocess.run(["flatpak", "list", "--user", "--app", "--columns=application"],
                                             text=True, capture_output=True, timeout=90)
                     if result.returncode == 0:
                         flatpak_set.update(x.strip() for x in result.stdout.splitlines() if x.strip())
