@@ -346,7 +346,7 @@ class Files:
         style.map("Archist.TNotebook.Tab",
                   background=[("selected", ACCENT)],
                   foreground=[("selected", "white")])
-        bar = tk.Frame(root=self.root, bg=BG, padx=14, pady=8)
+        bar = tk.Frame(self.root, bg=BG, padx=14, pady=8)
         bar.pack(fill="x")
         tk.Label(bar, text="ARCHIST FILES", bg=BG, fg=FG,
                  font=("Noto Sans", 17, "bold")).pack(side="left")
