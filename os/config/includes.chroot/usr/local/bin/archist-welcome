@@ -13,13 +13,20 @@ BLUE = "#347ff0"
 GREEN = "#20a779"
 
 
+def application_available(command):
+    """Return whether an application launcher is available on PATH."""
+    return shutil.which(command) is not None
+
+
 class Welcome:
     def __init__(self, root):
         self.root = root
         root.title("Welcome to ARCHIST OS")
-        root.geometry("820x680")
-        root.minsize(650, 560)
+        root.geometry("820x700")
+        root.minsize(650, 580)
         root.configure(bg=BG)
+        root.bind("<Escape>", lambda _event: root.destroy())
+        root.bind("<Control-q>", lambda _event: root.destroy())
         header = tk.Frame(root, bg=BG, padx=32, pady=25)
         header.pack(fill="x")
         tk.Label(header, text="YOUR DESKTOP. YOUR WAY.", bg=BG, fg=BLUE,
@@ -64,9 +71,16 @@ class Welcome:
                  font=("Noto Sans", 10, "bold")).pack(anchor="w", pady=(2, 1))
         tk.Label(left, text=description, bg=CARD, fg=MUTED,
                  font=("Noto Sans", 8), justify="left", wraplength=480).pack(anchor="w")
+        available = application_available(command)
+        status = "Available" if available else "Not installed"
+        status_color = GREEN if available else MUTED
+        tk.Label(left, text=status, bg=CARD, fg=status_color,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w", pady=(3, 0))
         tk.Button(card, text=action, command=lambda: self.launch(command),
-                  bg="#263a58", fg=FG, activebackground=BLUE,
-                  relief="flat", padx=10, pady=8, cursor="hand2").pack(side="right", padx=(12, 0))
+                  state="normal" if available else "disabled",
+                  bg="#263a58", fg=FG, disabledforeground=MUTED,
+                  activebackground=BLUE, relief="flat", padx=10, pady=8,
+                  cursor="hand2").pack(side="right", padx=(12, 0))
 
     def launch(self, command):
         executable = shutil.which(command)
