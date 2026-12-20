@@ -59,6 +59,22 @@ class ArchistFirstRunTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.home / ".config/archist/welcome-shown").exists())
 
+    def test_failed_welcome_does_not_create_marker(self):
+        self.welcome.write_text("#!/bin/sh\nexit 7\n", encoding="utf-8")
+        self.welcome.chmod(0o755)
+        result = self.run_first_run()
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertFalse((self.home / ".config/archist/welcome-shown").exists())
+
+    def test_existing_marker_skips_welcome(self):
+        marker = self.home / ".config/archist/welcome-shown"
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+        result = self.run_first_run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "")
+        self.assertFalse(self.calls.exists())
+
     def test_welcome_runs_once_and_then_creates_marker(self):
         first = self.run_first_run()
         second = self.run_first_run()
