@@ -24,9 +24,19 @@ def has_graphical_session(environ):
     return bool(environ.get("DISPLAY") or environ.get("WAYLAND_DISPLAY"))
 
 
-def find_calamares():
+def find_calamares(which=shutil.which):
     """Return the available Calamares launcher, if installed."""
-    return shutil.which("calamares") or shutil.which("calamares-install-debian")
+    return which("calamares") or which("calamares-install-debian")
+
+
+def parse_disk_inventory(output):
+    """Keep only whole-disk lsblk rows; ignore partitions and empty lines."""
+    disks = []
+    for line in output.splitlines():
+        fields = line.split()
+        if fields and fields[-1] == "disk":
+            disks.append(line.strip())
+    return disks
 
 
 class Installer:
@@ -76,8 +86,7 @@ class Installer:
             result = subprocess.run(["lsblk", "-dpno", "NAME,SIZE,MODEL,TYPE"],
                                     text=True, capture_output=True, timeout=10)
             if result.returncode == 0:
-                disks = [line.strip() for line in result.stdout.splitlines()
-                         if line.strip() and line.split()[-1] == "disk"]
+                disks = parse_disk_inventory(result.stdout)
         except (OSError, subprocess.TimeoutExpired):
             pass
         checks.append(("At least one storage disk detected", bool(disks)))
