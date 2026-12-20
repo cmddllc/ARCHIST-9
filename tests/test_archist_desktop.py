@@ -203,6 +203,42 @@ class InstallerPreflightTests(unittest.TestCase):
         self.assertEqual(parse("not-a-device\n/dev/sda1 100G part"), [])
 
 
+def load_desktop_exec_parser():
+    tree = ast.parse(HUB_SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "parse_desktop_exec")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(HUB_SOURCE), "exec"), namespace)
+    return namespace["parse_desktop_exec"]
+
+
+class HubDesktopExecTests(unittest.TestCase):
+    def setUp(self):
+        self.parse = load_desktop_exec_parser()
+
+    def test_expands_application_name_and_desktop_file(self):
+        self.assertEqual(
+            self.parse('demo --title "%c" --desktop %k',
+                       "ARCHIST Editor", "/usr/share/applications/editor.desktop"),
+            ["demo", "--title", "ARCHIST Editor", "--desktop",
+             "/usr/share/applications/editor.desktop"])
+
+    def test_expands_icon_field_code(self):
+        self.assertEqual(self.parse("demo %i", icon="archist-editor"),
+                         ["demo", "--icon", "archist-editor"])
+
+    def test_omits_file_and_url_fields_without_launch_targets(self):
+        self.assertEqual(self.parse("demo %f %F %u %U"), ["demo"])
+
+    def test_preserves_escaped_percent(self):
+        self.assertEqual(self.parse("demo --zoom=100%%"), ["demo", "--zoom=100%"])
+
+    def test_malformed_or_unknown_field_codes_are_not_launched(self):
+        self.assertEqual(self.parse('demo "unterminated'), [])
+        self.assertEqual(self.parse("demo %Z"), ["demo"])
+
+
 def load_audio_volume_parser():
     tree = ast.parse(HUB_SOURCE.read_text(encoding="utf-8"))
     helper = next(node for node in tree.body
