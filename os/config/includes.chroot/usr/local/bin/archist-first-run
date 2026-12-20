@@ -1,10 +1,22 @@
 #!/bin/sh
-# Show the ARCHIST welcome guide once for each newly created user account.
+# Show the ARCHIST welcome guide once for each newly created graphical user session.
 set -eu
+
 MARKER="$HOME/.config/archist/welcome-shown"
-[ -e "$MARKER" ] && exit 0
-mkdir -p "$(dirname "$MARKER")"
-if command -v archist-welcome >/dev/null 2>&1; then
-    archist-welcome
-    touch "$MARKER"
+
+# Do not consume the first-run marker from a text console or headless session.
+if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    exit 0
 fi
+
+[ -e "$MARKER" ] && exit 0
+
+# Leave the marker untouched when the Welcome application is unavailable so
+# that the guide can still be shown after the package/session is repaired.
+if ! command -v archist-welcome >/dev/null 2>&1; then
+    exit 0
+fi
+
+mkdir -p "$(dirname "$MARKER")"
+archist-welcome
+touch "$MARKER"
