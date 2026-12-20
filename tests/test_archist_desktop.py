@@ -147,7 +147,7 @@ class BackupRestoreTests(unittest.TestCase):
 
 def load_installer_helpers():
     tree = ast.parse(INSTALLER_SOURCE.read_text(encoding="utf-8"))
-    names = {"is_supported_architecture", "has_graphical_session", "parse_disk_inventory"}
+    names = {"is_supported_architecture", "has_graphical_session", "parse_disk_inventory", "preflight_blockers"}
     helpers = [node for node in tree.body
                if isinstance(node, ast.FunctionDef) and node.name in names]
     module = ast.Module(body=helpers, type_ignores=[])
@@ -196,6 +196,23 @@ class InstallerPreflightTests(unittest.TestCase):
             "/dev/sda  512G  Samsung SSD  disk",
             "/dev/nvme0n1  1.8T  NVMe Drive  disk",
         ])
+
+    def test_all_mandatory_preflight_checks_must_pass(self):
+        blockers = self.helpers["preflight_blockers"]
+        checks = [
+            ("Calamares installer is available", True),
+            ("Running from a graphical desktop", False),
+            ("System architecture: x86_64", True),
+            ("At least one storage disk detected", False),
+        ]
+        self.assertEqual(blockers(checks), [
+            "Running from a graphical desktop",
+            "At least one storage disk detected",
+        ])
+
+    def test_no_preflight_blockers_when_every_check_passes(self):
+        blockers = self.helpers["preflight_blockers"]
+        self.assertEqual(blockers([("Calamares", True), ("Disk", True)]), [])
 
     def test_disk_inventory_handles_empty_and_malformed_output(self):
         parse = self.helpers["parse_disk_inventory"]
