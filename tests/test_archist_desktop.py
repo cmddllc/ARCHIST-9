@@ -147,7 +147,7 @@ class BackupRestoreTests(unittest.TestCase):
 
 def load_installer_helpers():
     tree = ast.parse(INSTALLER_SOURCE.read_text(encoding="utf-8"))
-    names = {"is_supported_architecture", "has_graphical_session", "parse_disk_inventory", "preflight_blockers"}
+    names = {"is_supported_architecture", "has_graphical_session", "parse_disk_inventory", "preflight_blockers", "format_preflight_status"}
     helpers = [node for node in tree.body
                if isinstance(node, ast.FunctionDef) and node.name in names]
     module = ast.Module(body=helpers, type_ignores=[])
@@ -214,6 +214,20 @@ class InstallerPreflightTests(unittest.TestCase):
     def test_no_preflight_blockers_when_every_check_passes(self):
         blockers = self.helpers["preflight_blockers"]
         self.assertEqual(blockers([("Calamares", True), ("Disk", True)]), [])
+
+    def test_preflight_status_renders_pass_fail_and_disks(self):
+        render = self.helpers["format_preflight_status"]
+        status = render(
+            [("Calamares available", True), ("Disk detected", False)],
+            ["/dev/sda 512G SSD disk"])
+        self.assertIn("✓  Calamares available", status)
+        self.assertIn("⚠  Disk detected", status)
+        self.assertIn("/dev/sda 512G SSD disk", status)
+
+    def test_preflight_status_explains_missing_disk_inventory(self):
+        render = self.helpers["format_preflight_status"]
+        status = render([("Disk detected", False)], [])
+        self.assertIn("No disk inventory available", status)
 
     def test_disk_inventory_handles_empty_and_malformed_output(self):
         parse = self.helpers["parse_disk_inventory"]
