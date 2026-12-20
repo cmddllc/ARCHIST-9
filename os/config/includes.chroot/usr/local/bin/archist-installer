@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ARCHIST Installer preflight and safe Calamares launcher."""
+"""ARCHIST Installer with refreshable preflight and guarded Calamares launch."""
 import os
 import shutil
 import subprocess
