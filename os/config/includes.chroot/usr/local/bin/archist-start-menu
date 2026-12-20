@@ -25,7 +25,7 @@ CATEGORY_RULES = {
     "Utilities": {"Utility", "Accessories", "FileTools", "Archiving", "Compression"},
     "Development": {"Development", "IDE", "Debugger", "Building", "RevisionControl"},
 }
-PINNED_HINTS = ("firefox", "dolphin", "konsole", "discover", "system settings")
+PINNED_HINTS = ("firefox", "dolphin", "konsole", "discover", "system settings", "archist store", "archist files", "archist control center")
 FIELD_CODES = ("%U", "%u", "%F", "%f", "%i", "%c", "%k")
 
 
@@ -71,6 +71,8 @@ def load_apps():
                     "name": name,
                     "exec": command,
                     "icon": entry.get("Icon", ""),
+                    "generic": entry.get("GenericName", "").strip(),
+                    "comment": entry.get("Comment", "").strip(),
                     "categories": categories,
                     "search": search_terms,
                 })
@@ -120,6 +122,8 @@ class StartMenu:
         self.refresh()
         root.bind("<Escape>", lambda _event: self.close())
         root.bind("<Control-f>", lambda _event: self.search.focus_set())
+        root.bind("<Control-r>", self.reload_apps)
+        root.bind("<F5>", self.reload_apps)
         root.bind("<Return>", self.launch_selected)
         root.bind("<Up>", self.select_up)
         root.bind("<Down>", self.select_down)
@@ -218,6 +222,12 @@ class StartMenu:
     def set_category(self, category):
         self.category = category
         self.refresh()
+
+    def reload_apps(self, _event=None):
+        self.apps = load_apps()
+        self.refresh()
+        self.heading.configure(text=f"Application list refreshed ({len(self.apps)})")
+        return "break"
 
     def refresh(self):
         query = self.query.get().casefold().strip()
