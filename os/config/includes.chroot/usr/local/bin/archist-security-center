@@ -21,6 +21,48 @@ def run(args, timeout=60):
         return str(exc)
 
 
+def restore_archive(source, home):
+    """Restore regular files/directories from an ARCHIST home archive safely."""
+    home = Path(home).expanduser().resolve(strict=True)
+    if not home.is_dir():
+        raise NotADirectoryError(str(home))
+    with tarfile.open(source, "r:gz") as archive:
+        safe = []
+        for member in archive.getmembers():
+            name = PurePosixPath(member.name)
+            if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "home":
+                raise ValueError("Unsafe archive path: " + member.name)
+            if not (member.isdir() or member.isfile()):
+                raise ValueError("Links and special files are not allowed: " + member.name)
+            relative = Path(*name.parts[1:])
+            target = (home / relative).resolve()
+            if target != home and home not in target.parents:
+                raise ValueError("Archive path escapes the home folder.")
+            if member.isfile() and target == home:
+                raise ValueError("A file cannot replace the home folder.")
+            safe.append((member, target))
+
+        restored = skipped = 0
+        for member, target in safe:
+            if member.isdir():
+                if target.exists() and not target.is_dir():
+                    raise FileExistsError(str(target))
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            if target.exists():
+                skipped += 1
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            stream = archive.extractfile(member)
+            if stream is None:
+                skipped += 1
+                continue
+            with stream, target.open("xb") as output:
+                shutil.copyfileobj(stream, output)
+            restored += 1
+    return restored, skipped
+
+
 class SecurityCenter:
     def __init__(self, root):
         self.root = root
@@ -104,37 +146,8 @@ class SecurityCenter:
                 "Only regular files and directories under the archive's home/ folder are accepted.",
                 icon="warning", parent=self.root):
             return
-        restored = skipped = 0
         try:
-            with tarfile.open(source, "r:gz") as archive:
-                members = archive.getmembers()
-                safe = []
-                for member in members:
-                    name = PurePosixPath(member.name)
-                    if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "home":
-                        raise ValueError("Unsafe archive path: " + member.name)
-                    if not (member.isdir() or member.isfile()):
-                        raise ValueError("Links and special files are not allowed: " + member.name)
-                    safe.append(member)
-                for member in safe:
-                    relative = Path(*PurePosixPath(member.name).parts[1:])
-                    target = (HOME / relative).resolve()
-                    if target != HOME and HOME not in target.parents:
-                        raise ValueError("Archive path escapes the home folder.")
-                    if member.isdir():
-                        target.mkdir(parents=True, exist_ok=True)
-                    else:
-                        if target.exists():
-                            skipped += 1
-                            continue
-                        target.parent.mkdir(parents=True, exist_ok=True)
-                        stream = archive.extractfile(member)
-                        if stream is None:
-                            skipped += 1
-                            continue
-                        with stream, target.open("xb") as output:
-                            shutil.copyfileobj(stream, output)
-                        restored += 1
+            restored, skipped = restore_archive(source, HOME)
             messagebox.showinfo("Restore complete",
                 "Restored files: " + str(restored) + "\nSkipped existing files: " + str(skipped),
                 parent=self.root)

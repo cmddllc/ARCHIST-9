@@ -33,14 +33,14 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 ## ARCHIST system tools
 
-- ARCHIST Security Center: UFW status and opt-in firewall enablement, package audit, home-folder archive backup and safe restore of missing regular files (existing files are never overwritten). It is not an antivirus product and does not yet implement system snapshots or update rollback.
+- ARCHIST Security Center: UFW status and opt-in firewall enablement, package audit, home-folder archive backup and safe restore of missing regular files (existing files are never overwritten). Restore validates the full archive before writing, rejects traversal paths and links/special files, and prevents existing home-folder symlinks from redirecting restored data outside the home folder. It is not an antivirus product and does not yet implement system snapshots or update rollback.
 - ARCHIST Update Center: APT update and full-upgrade actions with visible command output and explicit confirmation before installing upgrades.
 - ARCHIST Driver Center: background-safe PCI/GPU/Wi-Fi, USB/printer, Bluetooth, audio, input/touchpad and storage inventory plus fwupd firmware status. Common Debian firmware packages are included where available. It does not guarantee every proprietary GPU/Wi-Fi driver or install firmware updates automatically.
 - ARCHIST Diagnostics creates a read-only system and hardware report on the user's Desktop. Review it for private device/network details before sharing.
 
 ## Validation and remaining work
 
-- GitHub Actions validates shell/Python syntax, runs headless regression tests for ARCHIST Files copy/move destination safety and Store catalogue integrity, checks the hybrid BIOS/UEFI boot catalog, inspects selected ARCHIST files in the built image and performs QEMU boot smoke tests.
+- GitHub Actions validates shell/Python syntax, runs headless regression tests for ARCHIST Files copy/move destination safety, Security Center backup-restore path safety and Store catalogue integrity, checks the hybrid BIOS/UEFI boot catalog, inspects selected ARCHIST files in the built image and performs QEMU boot smoke tests.
 - These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support. Installer storage inventory is diagnostic only; Calamares remains responsible for partition selection and validation.
 - KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds Wi-Fi/Bluetooth controls and audio/brightness sliders where supported. A separate ARCHIST notification daemon is intentionally not introduced; KDE's native notification center remains in use. Multi-tab file browsing is implemented; interactive desktop verification remains outstanding. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.

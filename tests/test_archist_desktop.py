@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-files"
 STORE_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-app-store"
+SECURITY_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-security-center"
 
 
 def load_safe_destination():
@@ -63,6 +64,81 @@ class FileDestinationTests(unittest.TestCase):
         target.write_text("x", encoding="utf-8")
         with self.assertRaises(NotADirectoryError):
             self.safe_destination(self.source, target)
+
+
+def load_restore_archive():
+    tree = ast.parse(SECURITY_SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "restore_archive")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {"Path": Path, "PurePosixPath": __import__("pathlib").PurePosixPath,
+                 "tarfile": __import__("tarfile"), "shutil": __import__("shutil")}
+    exec(compile(ast.fix_missing_locations(module), str(SECURITY_SOURCE), "exec"), namespace)
+    return namespace["restore_archive"]
+
+
+class BackupRestoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.archive = self.root / "backup.tar.gz"
+        self.restore_archive = load_restore_archive()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def make_archive(self, entries):
+        import io
+        import tarfile
+        with tarfile.open(self.archive, "w:gz") as archive:
+            for name, kind, data in entries:
+                info = tarfile.TarInfo(name)
+                if kind == "dir":
+                    info.type = tarfile.DIRTYPE
+                    archive.addfile(info)
+                elif kind == "file":
+                    payload = data.encode("utf-8")
+                    info.size = len(payload)
+                    archive.addfile(info, io.BytesIO(payload))
+                elif kind == "symlink":
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = data
+                    archive.addfile(info)
+
+    def test_restores_regular_file(self):
+        self.make_archive([("home/Documents/note.txt", "file", "ARCHIST")])
+        self.assertEqual(self.restore_archive(self.archive, self.home), (1, 0))
+        self.assertEqual((self.home / "Documents/note.txt").read_text(), "ARCHIST")
+
+    def test_existing_file_is_never_overwritten(self):
+        target = self.home / "note.txt"
+        target.write_text("keep me")
+        self.make_archive([("home/note.txt", "file", "replace me")])
+        self.assertEqual(self.restore_archive(self.archive, self.home), (0, 1))
+        self.assertEqual(target.read_text(), "keep me")
+
+    def test_parent_traversal_is_rejected_before_restore(self):
+        self.make_archive([("home/safe.txt", "file", "safe"),
+                           ("home/../../outside.txt", "file", "bad")])
+        with self.assertRaises(ValueError):
+            self.restore_archive(self.archive, self.home)
+        self.assertFalse((self.home / "safe.txt").exists())
+
+    def test_symlink_archive_member_is_rejected(self):
+        self.make_archive([("home/link", "symlink", "/tmp/outside")])
+        with self.assertRaises(ValueError):
+            self.restore_archive(self.archive, self.home)
+
+    def test_existing_symlink_cannot_escape_home(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (self.home / "escape").symlink_to(outside, target_is_directory=True)
+        self.make_archive([("home/escape/payload.txt", "file", "bad")])
+        with self.assertRaises(ValueError):
+            self.restore_archive(self.archive, self.home)
+        self.assertFalse((outside / "payload.txt").exists())
 
 
 class StoreCatalogueTests(unittest.TestCase):
