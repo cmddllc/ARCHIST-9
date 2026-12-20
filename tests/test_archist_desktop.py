@@ -230,6 +230,9 @@ class HubAudioParsingTests(unittest.TestCase):
     def test_malformed_output_returns_none(self):
         self.assertIsNone(self.parse("Audio device unavailable"))
 
+    def test_non_finite_volume_returns_none(self):
+        self.assertIsNone(self.parse("Volume: nan inf"))
+
 
 class StoreCatalogueTests(unittest.TestCase):
     def test_catalogue_has_unique_names_and_flatpak_ids(self):
