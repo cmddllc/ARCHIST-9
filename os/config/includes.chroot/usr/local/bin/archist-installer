@@ -34,6 +34,14 @@ def preflight_blockers(checks):
     return [label for label, passed in checks if not passed]
 
 
+def format_preflight_status(checks, disks):
+    """Build the visible preflight summary from the latest probe results."""
+    lines = [("✓  " if ok else "⚠  ") + label for label, ok in checks]
+    lines += ["", "Detected storage devices (choose carefully in Calamares):"]
+    lines += ["  •  " + item for item in (disks or ["No disk inventory available"])]
+    return "\n".join(lines)
+
+
 def parse_disk_inventory(output):
     """Keep only whole-disk lsblk rows; ignore partitions and empty lines."""
     disks = []
@@ -66,19 +74,23 @@ class Installer:
                                wraplength=580)
         self.status.pack(fill="both", expand=True)
         self.checks, self.disks = self.preflight()
-        lines = [("✓  " if ok else "⚠  ") + label for label, ok in self.checks]
-        lines += ["", "Detected storage devices (choose carefully in Calamares):"]
-        lines += ["  •  " + item for item in (self.disks or ["No disk inventory available"])]
-        self.status.configure(text="\n".join(lines))
+        self.status.configure(text=format_preflight_status(self.checks, self.disks))
         foot = tk.Frame(root, bg=BG, padx=26, pady=18)
         foot.pack(fill="x")
         tk.Button(foot, text="Back to Live Desktop", command=root.destroy,
                   bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left")
+        tk.Button(foot, text="Refresh checks", command=self.refresh_checks,
+                  bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left", padx=8)
         self.continue_button = tk.Button(
             foot, text="Continue to Installer", command=self.launch,
             bg=BLUE, fg="white", activebackground="#2868c9",
             relief="flat", padx=18, pady=11)
         self.continue_button.pack(side="right")
+        self.update_continue_state()
+
+    def refresh_checks(self):
+        self.checks, self.disks = self.preflight()
+        self.status.configure(text=format_preflight_status(self.checks, self.disks))
         self.update_continue_state()
 
     def update_continue_state(self):
@@ -108,9 +120,8 @@ class Installer:
 
     def launch(self):
         # Recheck immediately before opening the disk utility; never trust stale UI state.
-        self.checks, self.disks = self.preflight()
+        self.refresh_checks()
         blockers = preflight_blockers(self.checks)
-        self.update_continue_state()
         if blockers:
             messagebox.showerror(
                 "Installation checks failed",
