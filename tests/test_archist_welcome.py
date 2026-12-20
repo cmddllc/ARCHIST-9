@@ -1,15 +1,17 @@
 import importlib.util
 import pathlib
 import unittest
+from importlib.machinery import SourceFileLoader
 from unittest import mock
 
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / (
     "os/config/includes.chroot/usr/local/bin/archist-welcome"
 )
-SPEC = importlib.util.spec_from_file_location("archist_welcome", SCRIPT)
+LOADER = SourceFileLoader("archist_welcome", str(SCRIPT))
+SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 WELCOME = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(WELCOME)
+LOADER.exec_module(WELCOME)
 
 
 class ArchistWelcomeTests(unittest.TestCase):
