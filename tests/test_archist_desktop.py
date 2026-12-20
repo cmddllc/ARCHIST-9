@@ -185,11 +185,11 @@ class InstallerPreflightTests(unittest.TestCase):
     def test_disk_inventory_keeps_only_whole_disks(self):
         parse = self.helpers["parse_disk_inventory"]
         output = (
-            "/dev/sda  512G  Samsung SSD  disk\\n"
-            "/dev/sda1  512G  Samsung SSD  part\\n"
-            "/dev/nvme0n1  1.8T  NVMe Drive  disk\\n"
-            "/dev/loop0  2G  loop  loop\\n"
-            "\\n"
+            "/dev/sda  512G  Samsung SSD  disk\n"
+            "/dev/sda1  512G  Samsung SSD  part\n"
+            "/dev/nvme0n1  1.8T  NVMe Drive  disk\n"
+            "/dev/loop0  2G  loop  loop\n"
+            "\n"
         )
         self.assertEqual(parse(output), [
             "/dev/sda  512G  Samsung SSD  disk",
@@ -199,7 +199,7 @@ class InstallerPreflightTests(unittest.TestCase):
     def test_disk_inventory_handles_empty_and_malformed_output(self):
         parse = self.helpers["parse_disk_inventory"]
         self.assertEqual(parse(""), [])
-        self.assertEqual(parse("not-a-device\\n/dev/sda1 100G part"), [])
+        self.assertEqual(parse("not-a-device\n/dev/sda1 100G part"), [])
 
 
 class StoreCatalogueTests(unittest.TestCase):
