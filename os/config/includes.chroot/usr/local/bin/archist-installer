@@ -114,8 +114,8 @@ class Installer:
         if blockers:
             messagebox.showerror(
                 "Installation checks failed",
-                "ARCHIST cannot safely start the installer until these checks pass:\\n\\n"
-                + "\\n".join("• " + item for item in blockers),
+                "ARCHIST cannot safely start the installer until these checks pass:\n\n"
+                + "\n".join("• " + item for item in blockers),
                 parent=self.root)
             return
         command = find_calamares()
