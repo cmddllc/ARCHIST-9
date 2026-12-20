@@ -40,7 +40,7 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 
 ## Validation and remaining work
 
-- GitHub Actions validates shell/Python syntax, the hybrid BIOS/UEFI boot catalog, selected ARCHIST files in the built image and QEMU boot smoke tests.
+- GitHub Actions validates shell/Python syntax, runs headless regression tests for ARCHIST Files copy/move destination safety and Store catalogue integrity, checks the hybrid BIOS/UEFI boot catalog, inspects selected ARCHIST files in the built image and performs QEMU boot smoke tests.
 - These checks do not prove graphical rendering, every desktop interaction, successful installation, Android/Windows app compatibility or real hardware support. Installer storage inventory is diagnostic only; Calamares remains responsible for partition selection and validation.
 - KDE Plasma supplies the notification center, system tray and native quick-settings controls; ARCHIST Hub adds Wi-Fi/Bluetooth controls and audio/brightness sliders where supported. A separate ARCHIST notification daemon is intentionally not introduced; KDE's native notification center remains in use. Multi-tab file browsing is implemented; interactive desktop verification remains outstanding. Boot/shutdown animation playback, transactional recovery/update rollback, full proprietary driver management and broad physical-hardware certification remain future work.
 - Firmware/BIOS manufacturer splash screens are controlled by device firmware and cannot be replaced by the OS.

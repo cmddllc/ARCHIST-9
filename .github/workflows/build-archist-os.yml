@@ -32,6 +32,9 @@ jobs:
             esac
           done
 
+      - name: Run headless ARCHIST Store and Files regression tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
       - name: Build inside privileged Debian Trixie container
         run: |
           docker run --privileged --rm \
