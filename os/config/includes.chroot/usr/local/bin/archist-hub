@@ -25,6 +25,16 @@ def command_output(args, timeout=3):
         return "", 127
 
 
+def parse_audio_percent(output):
+    """Parse PipeWire's wpctl volume output, including a trailing [MUTED] flag."""
+    for token in output.split():
+        try:
+            return max(0, min(100, round(float(token) * 100)))
+        except ValueError:
+            continue
+    return None
+
+
 def launch(args, parent=None):
     try:
         subprocess.Popen(args, start_new_session=True,
@@ -275,10 +285,9 @@ class ArchistHub:
         if shutil.which("wpctl"):
             output, code = command_output(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
             if code == 0:
-                try:
-                    return max(0, min(100, round(float(output.split()[-1]) * 100)))
-                except (ValueError, IndexError):
-                    pass
+                amount = parse_audio_percent(output)
+                if amount is not None:
+                    return amount
         return 50
 
     def set_audio(self, amount):
