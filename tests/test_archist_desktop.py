@@ -12,6 +12,7 @@ FILES_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-files"
 STORE_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-app-store"
 SECURITY_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-security-center"
 INSTALLER_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-installer"
+HUB_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-hub"
 
 
 def load_safe_destination():
@@ -200,6 +201,34 @@ class InstallerPreflightTests(unittest.TestCase):
         parse = self.helpers["parse_disk_inventory"]
         self.assertEqual(parse(""), [])
         self.assertEqual(parse("not-a-device\n/dev/sda1 100G part"), [])
+
+
+def load_audio_volume_parser():
+    tree = ast.parse(HUB_SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "parse_audio_percent")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(HUB_SOURCE), "exec"), namespace)
+    return namespace["parse_audio_percent"]
+
+
+class HubAudioParsingTests(unittest.TestCase):
+    def setUp(self):
+        self.parse = load_audio_volume_parser()
+
+    def test_parses_normal_pipewire_volume(self):
+        self.assertEqual(self.parse("Volume: 0.45"), 45)
+
+    def test_parses_muted_pipewire_volume(self):
+        self.assertEqual(self.parse("Volume: 0.72 [MUTED]"), 72)
+
+    def test_clamps_out_of_range_values(self):
+        self.assertEqual(self.parse("Volume: 1.25"), 100)
+        self.assertEqual(self.parse("Volume: -0.2"), 0)
+
+    def test_malformed_output_returns_none(self):
+        self.assertIsNone(self.parse("Audio device unavailable"))
 
 
 class StoreCatalogueTests(unittest.TestCase):
