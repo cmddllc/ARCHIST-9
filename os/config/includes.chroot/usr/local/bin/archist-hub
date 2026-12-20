@@ -241,8 +241,12 @@ class ArchistHub:
                   3, 0, action=lambda: launch(["systemsettings", "kcm_notifications"], self.root))
         self.card(grid, "Desktop taskbar", "Customize panel, pinned apps and system tray",
                   3, 1, action=lambda: launch(["systemsettings"], self.root))
+        self.card(grid, "Audio mute", self.audio_mute_state(), 4, 0,
+                  action=self.toggle_audio_mute)
+        self.card(grid, "Refresh controls", "Re-read Wi-Fi, Bluetooth, audio and display status",
+                  4, 1, action=lambda: self.show_page("Quick Settings"))
         tk.Label(self.content,
-                 text="Sliders apply changes immediately when the required audio/display tools and hardware are available.",
+                 text="Sliders apply changes immediately when the required audio/display tools and hardware are available. KDE's native notification center remains available from the desktop panel.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 8)).pack(anchor="w", pady=(16, 0))
 
     def slider_card(self, parent, title, row, column, initial, command, suffix="%"):
@@ -281,6 +285,19 @@ class ArchistHub:
         if shutil.which("wpctl"):
             subprocess.run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{amount}%"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    def audio_mute_state(self):
+        if shutil.which("wpctl"):
+            output, code = command_output(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+            if code == 0:
+                return "Muted" if "[MUTED]" in output else "Sound on"
+        return "Audio control unavailable"
+
+    def toggle_audio_mute(self):
+        if shutil.which("wpctl"):
+            subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        self.show_page("Quick Settings")
 
     def brightness_percent(self):
         if shutil.which("brightnessctl"):
