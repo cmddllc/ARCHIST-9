@@ -1,5 +1,8 @@
-"""Headless regression tests for ARCHIST desktop file-management logic."""
+"""Headless regression tests for ARCHIST desktop and installer logic."""
 import ast
+import shutil
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-files"
 STORE_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-app-store"
 SECURITY_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-security-center"
+INSTALLER_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-installer"
 
 
 def load_safe_destination():
@@ -72,7 +76,7 @@ def load_restore_archive():
                   if isinstance(node, ast.FunctionDef) and node.name == "restore_archive")
     module = ast.Module(body=[helper], type_ignores=[])
     namespace = {"Path": Path, "PurePosixPath": __import__("pathlib").PurePosixPath,
-                 "tarfile": __import__("tarfile"), "shutil": __import__("shutil")}
+                 "tarfile": tarfile, "shutil": shutil}
     exec(compile(ast.fix_missing_locations(module), str(SECURITY_SOURCE), "exec"), namespace)
     return namespace["restore_archive"]
 
@@ -91,7 +95,6 @@ class BackupRestoreTests(unittest.TestCase):
 
     def make_archive(self, entries):
         import io
-        import tarfile
         with tarfile.open(self.archive, "w:gz") as archive:
             for name, kind, data in entries:
                 info = tarfile.TarInfo(name)
@@ -139,6 +142,45 @@ class BackupRestoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.restore_archive(self.archive, self.home)
         self.assertFalse((outside / "payload.txt").exists())
+
+
+def load_installer_helpers():
+    tree = ast.parse(INSTALLER_SOURCE.read_text(encoding="utf-8"))
+    names = {"is_supported_architecture", "has_graphical_session"}
+    helpers = [node for node in tree.body
+               if isinstance(node, ast.FunctionDef) and node.name in names]
+    module = ast.Module(body=helpers, type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(INSTALLER_SOURCE), "exec"), namespace)
+    return namespace
+
+
+class InstallerPreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.helpers = load_installer_helpers()
+
+    def test_supported_64_bit_x86_names(self):
+        check = self.helpers["is_supported_architecture"]
+        self.assertTrue(check("x86_64"))
+        self.assertTrue(check("AMD64"))
+
+    def test_unsupported_architectures_are_rejected(self):
+        check = self.helpers["is_supported_architecture"]
+        for machine in ("i686", "aarch64", "armv7l", ""):
+            with self.subTest(machine=machine):
+                self.assertFalse(check(machine))
+
+    def test_graphical_session_accepts_x11(self):
+        check = self.helpers["has_graphical_session"]
+        self.assertTrue(check({"DISPLAY": ":0"}))
+
+    def test_graphical_session_accepts_wayland(self):
+        check = self.helpers["has_graphical_session"]
+        self.assertTrue(check({"WAYLAND_DISPLAY": "wayland-0"}))
+
+    def test_graphical_session_rejects_headless_environment(self):
+        check = self.helpers["has_graphical_session"]
+        self.assertFalse(check({}))
 
 
 class StoreCatalogueTests(unittest.TestCase):

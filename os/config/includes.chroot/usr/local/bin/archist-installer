@@ -14,6 +14,21 @@ BLUE = "#347ff0"
 GREEN = "#20a779"
 
 
+def is_supported_architecture(machine):
+    """ARCHIST live installer currently targets 64-bit x86 systems."""
+    return machine.lower() in ("x86_64", "amd64")
+
+
+def has_graphical_session(environ):
+    """Return whether Tk/Calamares can attach to an X11 or Wayland session."""
+    return bool(environ.get("DISPLAY") or environ.get("WAYLAND_DISPLAY"))
+
+
+def find_calamares():
+    """Return the available Calamares launcher, if installed."""
+    return shutil.which("calamares") or shutil.which("calamares-install-debian")
+
+
 class Installer:
     def __init__(self, root):
         self.root = root
@@ -50,13 +65,11 @@ class Installer:
 
     @staticmethod
     def preflight():
+        machine = os.uname().machine
         checks = [
-            ("Calamares installer is available", bool(shutil.which("calamares") or
-                                                       shutil.which("calamares-install-debian"))),
-            ("Running from a graphical desktop", bool(os.environ.get("DISPLAY") or
-                                                       os.environ.get("WAYLAND_DISPLAY"))),
-            ("System architecture: " + os.uname().machine, os.uname().machine in
-             ("x86_64", "amd64")),
+            ("Calamares installer is available", bool(find_calamares())),
+            ("Running from a graphical desktop", has_graphical_session(os.environ)),
+            ("System architecture: " + machine, is_supported_architecture(machine)),
         ]
         disks = []
         try:
@@ -71,7 +84,7 @@ class Installer:
         return checks, disks
 
     def launch(self):
-        command = shutil.which("calamares") or shutil.which("calamares-install-debian")
+        command = find_calamares()
         if not command:
             messagebox.showerror("Installer unavailable",
                                  "Calamares was not found in this live system.",
