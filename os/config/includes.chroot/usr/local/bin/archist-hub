@@ -35,6 +35,38 @@ def parse_audio_percent(output):
     return None
 
 
+def parse_desktop_exec(exec_line, app_name="", desktop_file="", icon=""):
+    """Expand desktop-entry field codes without invoking a shell."""
+    import shlex
+
+    try:
+        tokens = shlex.split(exec_line)
+    except ValueError:
+        return []
+    args = []
+    file_codes = {"%f", "%F", "%u", "%U"}
+    for token in tokens:
+        if token in file_codes:
+            continue
+        if token == "%i":
+            if icon:
+                args.extend(["--icon", icon])
+            continue
+        if any(code in token for code in file_codes) or "%i" in token:
+            continue
+        token = token.replace("%%", "\\0")
+        token = token.replace("%c", app_name).replace("%k", desktop_file)
+        token = token.replace("\\0", "%")
+        if "%" in token:
+            # Unknown field codes are not valid launch arguments.
+            import re
+            if re.search(r"%[A-Za-z]", token):
+                continue
+        if token:
+            args.append(token)
+    return args
+
+
 def launch(args, parent=None):
     try:
         subprocess.Popen(args, start_new_session=True,
@@ -75,7 +107,7 @@ class ArchistHub:
                         continue
                     name, command = item.get("Name", "").strip(), item.get("Exec", "").strip()
                     if name and command:
-                        apps.append((name, command))
+                        apps.append((name, command, item.get("Icon", ""), str(file)))
                 except (KeyError, ValueError, OSError):
                     continue
         return sorted(apps, key=lambda entry: entry[0].casefold())
@@ -211,17 +243,16 @@ class ArchistHub:
             visible.clear()
             listing.delete(0, "end")
             query = search.get().casefold().strip()
-            for name, command in self.apps:
+            for name, command, icon, desktop_file in self.apps:
                 if not query or query in name.casefold():
-                    visible.append((name, command))
+                    visible.append((name, command, icon, desktop_file))
                     listing.insert("end", "   " + name)
         def open_selected(_event=None):
             selected = listing.curselection()
             if not selected:
                 return
-            import shlex
-            args = [part for part in shlex.split(visible[selected[0]][1])
-                    if not (part.startswith("%") and len(part) == 2)]
+            name, command, icon, desktop_file = visible[selected[0]]
+            args = parse_desktop_exec(command, name, desktop_file, icon)
             if args:
                 launch(args, self.root)
         search.bind("<KeyRelease>", refresh)
