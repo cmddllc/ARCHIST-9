@@ -16,7 +16,7 @@ GREEN = "#20a779"
 
 def is_supported_architecture(machine):
     """ARCHIST live installer currently targets 64-bit x86 systems."""
-    return machine.lower() in ("x86_64", "amd64")
+    return str(machine).strip().lower() in ("x86_64", "amd64")
 
 
 def has_graphical_session(environ):
