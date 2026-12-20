@@ -164,6 +164,7 @@ class InstallerPreflightTests(unittest.TestCase):
         check = self.helpers["is_supported_architecture"]
         self.assertTrue(check("x86_64"))
         self.assertTrue(check("AMD64"))
+        self.assertTrue(check(" x86_64 "))
 
     def test_unsupported_architectures_are_rejected(self):
         check = self.helpers["is_supported_architecture"]
