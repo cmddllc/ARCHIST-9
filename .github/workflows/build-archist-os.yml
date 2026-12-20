@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "os/**"
+      - "tests/**"
       - ".github/workflows/build-archist-os.yml"
 
 permissions:
@@ -32,7 +33,7 @@ jobs:
             esac
           done
 
-      - name: Run headless ARCHIST Store and Files regression tests
+      - name: Run headless ARCHIST desktop and first-run regression tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Build inside privileged Debian Trixie container
