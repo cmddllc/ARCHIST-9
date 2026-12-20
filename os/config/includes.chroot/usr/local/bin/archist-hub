@@ -26,7 +26,7 @@ def command_output(args, timeout=3):
 
 
 def parse_audio_percent(output):
-    """Parse PipeWire's wpctl volume output, including a trailing [MUTED] flag."""
+    """Parse PipeWire volume output, tolerate mute flags and reject invalid numbers."""
     for token in output.split():
         try:
             return max(0, min(100, round(float(token) * 100)))
