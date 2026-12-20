@@ -29,6 +29,11 @@ def find_calamares(which=shutil.which):
     return which("calamares") or which("calamares-install-debian")
 
 
+def preflight_blockers(checks):
+    """Return failed mandatory preflight checks in their display order."""
+    return [label for label, passed in checks if not passed]
+
+
 def parse_disk_inventory(output):
     """Keep only whole-disk lsblk rows; ignore partitions and empty lines."""
     disks = []
@@ -69,9 +74,18 @@ class Installer:
         foot.pack(fill="x")
         tk.Button(foot, text="Back to Live Desktop", command=root.destroy,
                   bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left")
-        tk.Button(foot, text="Continue to Installer", command=self.launch,
-                  bg=BLUE, fg="white", activebackground="#2868c9",
-                  relief="flat", padx=18, pady=11).pack(side="right")
+        self.continue_button = tk.Button(
+            foot, text="Continue to Installer", command=self.launch,
+            bg=BLUE, fg="white", activebackground="#2868c9",
+            relief="flat", padx=18, pady=11)
+        self.continue_button.pack(side="right")
+        self.update_continue_state()
+
+    def update_continue_state(self):
+        blockers = preflight_blockers(self.checks)
+        self.continue_button.configure(
+            state="disabled" if blockers else "normal",
+            text="Resolve checks to continue" if blockers else "Continue to Installer")
 
     @staticmethod
     def preflight():
@@ -93,17 +107,23 @@ class Installer:
         return checks, disks
 
     def launch(self):
+        # Recheck immediately before opening the disk utility; never trust stale UI state.
+        self.checks, self.disks = self.preflight()
+        blockers = preflight_blockers(self.checks)
+        self.update_continue_state()
+        if blockers:
+            messagebox.showerror(
+                "Installation checks failed",
+                "ARCHIST cannot safely start the installer until these checks pass:\\n\\n"
+                + "\\n".join("• " + item for item in blockers),
+                parent=self.root)
+            return
         command = find_calamares()
         if not command:
             messagebox.showerror("Installer unavailable",
                                  "Calamares was not found in this live system.",
                                  parent=self.root)
             return
-        if not all(ok for _, ok in self.checks):
-            if not messagebox.askyesno("Preflight warning",
-                    "One or more checks need attention. Try to open the installer anyway?",
-                    parent=self.root):
-                return
         accepted = messagebox.askyesno(
             "Important — disk changes",
             "The installer can repartition or format disks. Choosing the wrong disk "
