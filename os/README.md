@@ -5,7 +5,7 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 ## ARCHIST 9 desktop experience
 
 - ARCHIST 9 visual identity with a custom dark-blue/electric-blue KDE color scheme, branded wallpaper, login/boot identity and Noto Sans typography.
-- Windows 10-inspired bottom taskbar with an ARCHIST-branded Start launcher, left-aligned pinned apps, running-window buttons, system tray, clock and show-desktop control.
+- Windows 10-inspired 48-pixel bottom taskbar with an ARCHIST-branded Start launcher, left-aligned pinned apps and running-window buttons, expanding space before the right-aligned system tray, date-enabled clock and show-desktop control. Task grouping, stable launcher ordering and audio-stream indicators are enabled through native Plasma widgets.
 - ARCHIST Start provides searchable application tiles, app categories, pinned everyday apps including ARCHIST Store and Files, working arrow-key/Enter keyboard navigation, real desktop-file icons, and search across application names, descriptions and keywords. Tile descriptions use desktop-entry metadata. Ctrl+R or F5 reloads the application catalogue; quick links open Settings, Files and ARCHIST Store, with session power actions.
 - ARCHIST Hub is the integrated ARCHIST dashboard companion with system overview, application search/launch, Wi-Fi/Bluetooth toggles, live audio-volume and display-brightness sliders when supported tools and hardware are available, plus direct KDE settings shortcuts. KDE's native notification center and system tray remain the notification/quick-settings backend.
 - ARCHIST Control Center provides system information and maintenance shortcuts.

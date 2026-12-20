@@ -2,7 +2,7 @@
 // KDE Plasma remains the stable desktop/session foundation.
 var panel = new Panel
 panel.location = "bottom"
-panel.height = 44
+panel.height = 48
 panel.alignment = "left"
 panel.floating = false
 
@@ -12,14 +12,25 @@ start.currentConfigGroup = ["General"]
 start.writeConfig("icon", "archist-logo")
 start.writeConfig("label", "ARCHIST")
 
-// Familiar left-aligned pinned apps and running-window buttons.
+// Pinned applications and running-window buttons share one icon task manager.
 var tasks = panel.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", "applications:archist-start-menu.desktop,applications:archist-hub.desktop,applications:archist-app-store.desktop,applications:archist-files.desktop,applications:org.kde.dolphin.desktop,applications:firefox-esr.desktop,applications:org.kde.konsole.desktop")
 tasks.writeConfig("showOnlyCurrentScreen", "false")
 tasks.writeConfig("showOnlyCurrentDesktop", "false")
+tasks.writeConfig("groupingStrategy", "1")
+tasks.writeConfig("sortingStrategy", "1")
+tasks.writeConfig("indicateAudioStreams", "true")
 
-// System tray, clock and show-desktop remain grouped on the right.
+// An expanding spacer keeps status controls grouped at the right edge.
+var spacer = panel.addWidget("org.kde.plasma.panelspacer")
+spacer.currentConfigGroup = ["General"]
+spacer.writeConfig("expanding", "true")
+
+// Native Plasma tray, clock and show-desktop controls.
 panel.addWidget("org.kde.plasma.systemtray")
-panel.addWidget("org.kde.plasma.digitalclock")
+var clock = panel.addWidget("org.kde.plasma.digitalclock")
+clock.currentConfigGroup = ["Appearance"]
+clock.writeConfig("showDate", "true")
+clock.writeConfig("dateFormat", "shortDate")
 panel.addWidget("org.kde.plasma.showdesktop")
