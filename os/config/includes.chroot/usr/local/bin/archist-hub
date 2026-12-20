@@ -103,6 +103,9 @@ class ArchistHub:
                     item = parser["Desktop Entry"]
                     if item.get("Type", "Application") != "Application":
                         continue
+                    try_exec = item.get("TryExec", "").strip()
+                    if try_exec and shutil.which(try_exec) is None:
+                        continue
                     if item.getboolean("NoDisplay", fallback=False) or item.getboolean("Hidden", fallback=False):
                         continue
                     name, command = item.get("Name", "").strip(), item.get("Exec", "").strip()
