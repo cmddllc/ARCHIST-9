@@ -30,7 +30,7 @@ def parse_audio_percent(output):
     for token in output.split():
         try:
             return max(0, min(100, round(float(token) * 100)))
-        except ValueError:
+        except (ValueError, OverflowError):
             continue
     return None
 
