@@ -58,18 +58,27 @@ class InstallerPreflightTests(unittest.TestCase):
                          ["Disk detected"])
         self.assertEqual(blockers([("All good", True)]), [])
 
-    def test_disk_inventory_excludes_partitions(self):
+    def test_disk_inventory_excludes_partitions_and_formats_models(self):
         parse = self.helpers["parse_disk_inventory"]
-        output = (
-            "NAME SIZE MODEL TYPE\n"
-            "/dev/sda 500G SSD disk\n"
-            "/dev/sda1 512M part\n"
-            "/dev/nvme0n1 1T NVMe disk\n"
-        )
+        output = """{
+            "blockdevices": [
+                {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk"},
+                {"name": "sda1", "size": "512M", "model": null, "type": "part"},
+                {"name": "nvme0n1", "size": "1T", "model": "NVMe Drive", "type": "DISK"},
+                {"name": "sdb", "size": "32G", "model": null, "type": "disk"},
+                {"name": "", "size": "8G", "model": "Invalid", "type": "disk"}
+            ]
+        }"""
         self.assertEqual(parse(output), [
-            "/dev/sda 500G SSD disk",
-            "/dev/nvme0n1 1T NVMe disk",
+            "/dev/sda — 500G — Samsung SSD 870",
+            "/dev/nvme0n1 — 1T — NVMe Drive",
+            "/dev/sdb — 32G — Unknown model",
         ])
+
+    def test_disk_inventory_rejects_invalid_json(self):
+        parse = self.helpers["parse_disk_inventory"]
+        self.assertEqual(parse("not-json"), [])
+        self.assertEqual(parse('{"blockdevices": null}'), [])
 
     def test_status_summary_warns_when_no_disk_inventory(self):
         render = self.helpers["format_preflight_status"]
