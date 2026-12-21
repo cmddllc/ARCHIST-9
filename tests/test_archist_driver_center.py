@@ -1,0 +1,58 @@
+"""Headless regression tests for ARCHIST Driver Center diagnostics."""
+import ast
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-driver-center"
+
+
+def load_split_available_commands():
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef)
+                  and node.name == "split_available_commands")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
+    return namespace["split_available_commands"]
+
+
+class DriverCenterCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.split = load_split_available_commands()
+
+    def test_separates_available_and_missing_optional_tools(self):
+        commands = [["lspci", "-nnk"], ["lsusb"], ["fwupdmgr", "get-devices"]]
+        ready, missing = self.split(commands, lambda name: "/usr/bin/" + name
+                                    if name in {"lspci", "lsusb"} else None)
+        self.assertEqual(ready, [["lspci", "-nnk"], ["lsusb"]])
+        self.assertEqual(missing, ["fwupdmgr"])
+
+    def test_preserves_command_order(self):
+        commands = [["uname", "-a"], ["lsblk"], ["rfkill", "list"]]
+        ready, missing = self.split(commands, lambda name: "/bin/" + name)
+        self.assertEqual(ready, commands)
+        self.assertEqual(missing, [])
+
+    def test_empty_inventory_is_reported_as_empty(self):
+        ready, missing = self.split([], lambda _name: None)
+        self.assertEqual(ready, [])
+        self.assertEqual(missing, [])
+
+    def test_driver_center_displays_nonzero_command_exit_status(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("result.returncode", source)
+        self.assertIn("diagnostic(s) need attention", source)
+        self.assertIn("[SKIP] Optional tool not installed:", source)
+
+    def test_controls_are_disabled_while_diagnostics_run(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('self.scan_button.configure(state="disabled")', source)
+        self.assertIn('self.firmware_button.configure(state="disabled")', source)
+        self.assertIn('self.scan_button.configure(state="normal")', source)
+        self.assertIn('self.firmware_button.configure(state="normal")', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
