@@ -13,6 +13,7 @@ STORE_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-app-store
 SECURITY_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-security-center"
 INSTALLER_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-installer"
 HUB_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-hub"
+UPDATE_SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-update-center"
 
 
 def load_safe_destination():
@@ -342,3 +343,36 @@ class StoreCatalogueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+def load_update_commands():
+    tree = ast.parse(UPDATE_SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "build_update_commands")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(UPDATE_SOURCE), "exec"), namespace)
+    return namespace["build_update_commands"]
+
+
+class UpdateCenterCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.build = load_update_commands()
+
+    def test_check_refreshes_indexes_and_lists_upgradable_packages(self):
+        self.assertEqual(self.build("/usr/bin/pkexec"), [
+            ["/usr/bin/pkexec", "apt-get", "update"],
+            ["apt-get", "list", "--upgradable"],
+        ])
+
+    def test_install_uses_upgrade_without_automatic_package_removal(self):
+        commands = self.build("/usr/bin/pkexec", install=True)
+        self.assertEqual(commands, [
+            ["/usr/bin/pkexec", "apt-get", "update"],
+            ["/usr/bin/pkexec", "apt-get", "upgrade", "-y"],
+        ])
+        self.assertFalse(any("full-upgrade" in command for command in commands))
+
+    def test_missing_policykit_blocks_package_operations(self):
+        self.assertEqual(self.build(None), [])
+        self.assertEqual(self.build(None, install=True), [])
