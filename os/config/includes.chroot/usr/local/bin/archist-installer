@@ -60,6 +60,8 @@ def parse_disk_inventory(output):
         devices = json.loads(output).get("blockdevices", [])
     except (TypeError, ValueError, AttributeError):
         return []
+    if not isinstance(devices, list):
+        return []
     disks = []
     for device in devices:
         if not isinstance(device, dict):
