@@ -54,12 +54,17 @@ def format_preflight_status(checks, disks):
 
 
 def parse_disk_inventory(output):
-    """Keep only whole-disk lsblk rows; ignore partitions and empty lines."""
+    """Keep only whole-disk lsblk rows; ignore partitions, headers and empty lines."""
     disks = []
     for line in output.splitlines():
-        fields = line.split()
-        if fields and fields[-1] == "disk":
-            disks.append(line.strip())
+        row = line.strip()
+        if not row:
+            continue
+        # lsblk's TYPE column is last in our requested output; normalize it
+        # so harmless whitespace/case differences do not hide real disks.
+        fields = row.rsplit(maxsplit=1)
+        if len(fields) == 2 and fields[1].strip().lower() == "disk":
+            disks.append(row)
     return disks
 
 
