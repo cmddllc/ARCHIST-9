@@ -56,8 +56,6 @@ def format_preflight_status(checks, disks):
 
 def parse_disk_inventory(output):
     """Parse lsblk JSON, retaining a legacy text fallback for existing callers."""
-    import json
-
     try:
         payload = json.loads(output)
     except (TypeError, ValueError):
@@ -87,6 +85,18 @@ def parse_disk_inventory(output):
         disks.append(f"/dev/{name} — {size} — {model}")
     return disks
 
+
+def query_disk_inventory(run=subprocess.run):
+    """Read whole-disk inventory; fail closed on command errors or timeouts."""
+    try:
+        result = run(
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
+            text=True, capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+    return parse_disk_inventory(result.stdout)
 
 
 class Installer:
@@ -144,14 +154,7 @@ class Installer:
             ("Running from a graphical desktop", has_graphical_session(os.environ)),
             ("System architecture: " + machine, is_supported_architecture(machine)),
         ]
-        disks = []
-        try:
-            result = subprocess.run(["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
-                                    text=True, capture_output=True, timeout=10)
-            if result.returncode == 0:
-                disks = parse_disk_inventory(result.stdout)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+        disks = query_disk_inventory()
         checks.append(("At least one storage disk detected", bool(disks)))
         return checks, disks
 
