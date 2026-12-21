@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1688e8"/><stop offset="1" stop-color="#0751a5"/></linearGradient></defs><rect width="256" height="256" rx="54" fill="#101d33"/><path d="M128 28 224 207h-43l-53-100-53 100H32z" fill="url(#g)"/><path d="M91 163h74l-18-34h-38z" fill="#fff"/><path d="M128 28 224 207h-43l-53-100-53 100H32z" fill="none" stroke="#8bc8ff" stroke-width="5" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<defs><linearGradient id="a" x1="70" y1="20" x2="190" y2="230" gradientUnits="userSpaceOnUse"><stop stop-color="#22E5F2"/><stop offset=".5" stop-color="#087FEF"/><stop offset="1" stop-color="#153DE0"/></linearGradient><linearGradient id="s" x1="25" y1="210" x2="230" y2="85" gradientUnits="userSpaceOnUse"><stop stop-color="#0755E8"/><stop offset=".55" stop-color="#05BDF4"/><stop offset="1" stop-color="#39F1E8"/></linearGradient></defs>
+<rect width="256" height="256" rx="48" fill="#080D18"/>
+<path d="M128 20 35 220h46l47-98 47 98h46L128 20Z" fill="url(#a)"/>
+<path d="M32 216c47-47 104-98 196-128-58 7-124 41-208 116z" fill="url(#s)"/>
+<path d="m128 164 31 45H97l31-45Z" fill="#EAF5FF"/>
+</svg>
