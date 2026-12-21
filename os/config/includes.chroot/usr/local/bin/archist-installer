@@ -172,7 +172,8 @@ class Installer:
             ("System architecture: " + machine, is_supported_architecture(machine)),
         ]
         disks = query_disk_inventory()
-        checks.append(("At least one writable storage disk detected",\n                        bool(writable_disk_inventory(disks))))
+        checks.append(("At least one writable storage disk detected",
+                        bool(writable_disk_inventory(disks))))
         return checks, disks
 
     def launch(self):
