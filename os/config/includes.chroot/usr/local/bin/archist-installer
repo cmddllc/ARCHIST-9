@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """ARCHIST Installer with refreshable preflight and guarded Calamares launch."""
+import json
 import os
 import shutil
 import subprocess
@@ -54,17 +55,23 @@ def format_preflight_status(checks, disks):
 
 
 def parse_disk_inventory(output):
-    """Keep only whole-disk lsblk rows; ignore partitions, headers and empty lines."""
+    """Parse lsblk JSON and display whole disks without confusing partitions."""
+    try:
+        devices = json.loads(output).get("blockdevices", [])
+    except (TypeError, ValueError, AttributeError):
+        return []
     disks = []
-    for line in output.splitlines():
-        row = line.strip()
-        if not row:
+    for device in devices:
+        if not isinstance(device, dict):
             continue
-        # lsblk's TYPE column is last in our requested output; normalize it
-        # so harmless whitespace/case differences do not hide real disks.
-        fields = row.rsplit(maxsplit=1)
-        if len(fields) == 2 and fields[1].strip().lower() == "disk":
-            disks.append(row)
+        if str(device.get("type", "")).strip().lower() != "disk":
+            continue
+        name = str(device.get("name") or "").strip()
+        if not name:
+            continue
+        size = str(device.get("size") or "Unknown size").strip()
+        model = str(device.get("model") or "Unknown model").strip()
+        disks.append(f"/dev/{name} — {size} — {model}")
     return disks
 
 
@@ -125,7 +132,7 @@ class Installer:
         ]
         disks = []
         try:
-            result = subprocess.run(["lsblk", "-dpno", "NAME,SIZE,MODEL,TYPE"],
+            result = subprocess.run(["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
                                     text=True, capture_output=True, timeout=10)
             if result.returncode == 0:
                 disks = parse_disk_inventory(result.stdout)
