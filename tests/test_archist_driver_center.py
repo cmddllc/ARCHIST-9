@@ -64,5 +64,16 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIn('self.firmware_button.configure(state="normal")', source)
 
 
+    def test_diagnostic_messages_use_real_newlines(self):
+        tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+        escaped_newlines = [
+            node.value for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and "\\n" in node.value
+        ]
+        self.assertEqual(escaped_newlines, [])
+
+
 if __name__ == "__main__":
     unittest.main()
