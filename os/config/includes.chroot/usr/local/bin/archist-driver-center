@@ -50,17 +50,23 @@ class DriverCenter:
 
     def run_group(self, title, commands):
         self.events.put(("\n=== " + title + " ===\n", None))
-        for command in commands:
-            if not shutil.which(command[0]):
-                continue
+        ready, missing = split_available_commands(commands, shutil.which)
+        failures = 0
+        for tool in missing:
+            self.events.put(("[SKIP] Optional tool not installed: " + tool + "\n", None))
+        for command in ready:
             self.events.put(("$ " + " ".join(command) + "\n", None))
             try:
                 result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, timeout=90)
                 self.events.put((result.stdout or "(no output)\n", None))
+                if result.returncode:
+                    failures += 1
+                    self.events.put(("[WARN] Command exited with status " + str(result.returncode) + "\n", None))
             except (OSError, subprocess.TimeoutExpired) as exc:
-                self.events.put((str(exc) + "\n", None))
-        self.events.put((None, 0))
+                failures += 1
+                self.events.put(("[ERROR] " + str(exc) + "\n", None))
+        self.events.put((None, failures))
 
     def start(self, title, commands):
         if getattr(self, "busy", False):
