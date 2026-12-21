@@ -72,6 +72,8 @@ class DriverCenter:
         if getattr(self, "busy", False):
             return
         self.busy = True
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
         self.scan_button.configure(state="disabled")
         self.firmware_button.configure(state="disabled")
         self.status.configure(text=title + "…")
