@@ -84,7 +84,13 @@ def parse_disk_inventory(output):
             continue
         size = str(device.get("size") or "Unknown size").strip()
         model = str(device.get("model") or "Unknown model").strip()
-        disks.append(f"/dev/{name} — {size} — {model}")
+        flags = []
+        if str(device.get("rm", "0")).strip().lower() in ("1", "true", "yes"):
+            flags.append("REMOVABLE")
+        if str(device.get("ro", "0")).strip().lower() in ("1", "true", "yes"):
+            flags.append("READ-ONLY")
+        suffix = " — " + ", ".join(flags) if flags else ""
+        disks.append(f"/dev/{name} — {size} — {model}{suffix}")
     return disks
 
 
@@ -92,7 +98,7 @@ def query_disk_inventory(run=subprocess.run):
     """Read whole-disk inventory; fail closed on command errors or timeouts."""
     try:
         result = run(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO"],
             text=True, capture_output=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return []
