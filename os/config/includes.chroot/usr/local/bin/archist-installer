@@ -62,11 +62,12 @@ def parse_disk_inventory(output):
         payload = json.loads(output)
     except (TypeError, ValueError):
         # Older helper callers may still provide NAME SIZE MODEL TYPE rows.
-        return [
-            row.strip() for row in str(output or "").splitlines()
-            if row.strip().rsplit(maxsplit=1)[-1].lower() == "disk"
-            and len(row.strip().rsplit(maxsplit=1)) == 2
-        ]
+        legacy_disks = []
+        for line in str(output or "").splitlines():
+            fields = line.strip().rsplit(maxsplit=1)
+            if len(fields) == 2 and fields[-1].lower() == "disk":
+                legacy_disks.append(line.strip())
+        return legacy_disks
     if not isinstance(payload, dict):
         return []
     devices = payload.get("blockdevices", [])
