@@ -6,6 +6,15 @@ if [ -d "$DESKTOP_DIR" ]; then
     find "$DESKTOP_DIR" -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 {} \;
 fi
 mkdir -p /etc/skel/.config/autostart
+# Register the ARCHIST mark in the standard icon theme so Plasma Kickoff can resolve it.
+ICON_DIR="/usr/share/icons/hicolor/scalable/apps"
+mkdir -p "$ICON_DIR"
+if [ -r /usr/share/pixmaps/archist-logo.svg ]; then
+    install -m 0644 /usr/share/pixmaps/archist-logo.svg "$ICON_DIR/archist-logo.svg"
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+fi
 update-desktop-database /usr/share/applications 2>/dev/null || true
 if command -v update-mime-database >/dev/null 2>&1; then
     update-mime-database /usr/share/mime 2>/dev/null || true
