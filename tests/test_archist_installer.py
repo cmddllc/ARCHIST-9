@@ -17,7 +17,8 @@ def load_helpers():
         "preflight_blockers",
         "format_preflight_status",
         "parse_disk_inventory",
-        "query_disk_inventory",\n        "writable_disk_inventory",
+        "query_disk_inventory",
+        "writable_disk_inventory",
     }
     helpers = [node for node in tree.body
                if isinstance(node, ast.FunctionDef) and node.name in names]
