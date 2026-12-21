@@ -51,27 +51,27 @@ class DriverCenter:
     def run_group(self, title, commands):
         failures = 0
         try:
-            self.events.put(("\\n=== " + title + " ===\\n", None))
+            self.events.put(("\n=== " + title + " ===\n", None))
             ready, missing = split_available_commands(commands, shutil.which)
             for tool in missing:
-                self.events.put(("[SKIP] Optional tool not installed: " + tool + "\\n", None))
+                self.events.put(("[SKIP] Optional tool not installed: " + tool + "\n", None))
             if not ready:
-                self.events.put(("[INFO] No requested diagnostic tools are available.\\n", None))
+                self.events.put(("[INFO] No requested diagnostic tools are available.\n", None))
             for command in ready:
-                self.events.put(("$ " + " ".join(command) + "\\n", None))
+                self.events.put(("$ " + " ".join(command) + "\n", None))
                 try:
                     result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
                         stderr=subprocess.STDOUT, timeout=90)
-                    self.events.put((result.stdout or "(no output)\\n", None))
+                    self.events.put((result.stdout or "(no output)\n", None))
                     if result.returncode:
                         failures += 1
-                        self.events.put(("[WARN] Command exited with status " + str(result.returncode) + "\\n", None))
+                        self.events.put(("[WARN] Command exited with status " + str(result.returncode) + "\n", None))
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     failures += 1
-                    self.events.put(("[ERROR] " + str(exc) + "\\n", None))
+                    self.events.put(("[ERROR] " + str(exc) + "\n", None))
         except Exception as exc:
             failures += 1
-            self.events.put(("[ERROR] Diagnostic worker failed: " + str(exc) + "\\n", None))
+            self.events.put(("[ERROR] Diagnostic worker failed: " + str(exc) + "\n", None))
         finally:
             self.events.put((None, failures))
 
@@ -108,8 +108,8 @@ class DriverCenter:
                     self.firmware_button.configure(state="normal")
                     self.status.configure(text="Complete" if code == 0 else
                                           str(code) + " diagnostic(s) need attention")
-                    self.output.insert("end", "\\nDiagnostics completed.\\n" if code == 0 else
-                                       "\\nDiagnostics completed with " + str(code) + " warning(s).\\n")
+                    self.output.insert("end", "\nDiagnostics completed.\n" if code == 0 else
+                                       "\nDiagnostics completed with " + str(code) + " warning(s).\n")
                 elif line:
                     self.output.insert("end", line)
                     self.output.see("end")
