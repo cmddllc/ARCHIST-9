@@ -64,17 +64,17 @@ class InstallerPreflightTests(unittest.TestCase):
         parse = self.helpers["parse_disk_inventory"]
         output = """{
             "blockdevices": [
-                {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk"},
+                {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk", "rm": false, "ro": false},
                 {"name": "sda1", "size": "512M", "model": null, "type": "part"},
-                {"name": "nvme0n1", "size": "1T", "model": "NVMe Drive", "type": "DISK"},
-                {"name": "sdb", "size": "32G", "model": null, "type": "disk"},
+                {"name": "nvme0n1", "size": "1T", "model": "NVMe Drive", "type": "DISK", "rm": 0, "ro": 1},
+                {"name": "sdb", "size": "32G", "model": null, "type": "disk", "rm": 1, "ro": 0},
                 {"name": "", "size": "8G", "model": "Invalid", "type": "disk"}
             ]
         }"""
         self.assertEqual(parse(output), [
             "/dev/sda — 500G — Samsung SSD 870",
-            "/dev/nvme0n1 — 1T — NVMe Drive",
-            "/dev/sdb — 32G — Unknown model",
+            "/dev/nvme0n1 — 1T — NVMe Drive — READ-ONLY",
+            "/dev/sdb — 32G — Unknown model — REMOVABLE",
         ])
 
     def test_disk_inventory_rejects_invalid_json(self):
@@ -96,12 +96,12 @@ class InstallerPreflightTests(unittest.TestCase):
             calls.append((command, kwargs))
             return type("Result", (), {
                 "returncode": 0,
-                "stdout": '{"blockdevices":[{"name":"sda","size":"500G","model":"SSD","type":"disk"}]}',
+                "stdout": '{"blockdevices":[{"name":"sda","size":"500G","model":"SSD","type":"disk","rm":0,"ro":0}]}',
             })()
 
         self.assertEqual(query(fake_run), ["/dev/sda — 500G — SSD"])
         self.assertEqual(calls, [(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO"],
             {"text": True, "capture_output": True, "timeout": 10},
         )])
 
