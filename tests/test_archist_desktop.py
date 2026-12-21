@@ -389,3 +389,17 @@ class ArchistTaskbarBrandingTests(unittest.TestCase):
         hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
         self.assertIn('/usr/share/icons/hicolor/scalable/apps', hook)
         self.assertIn('archist-logo.svg', hook)
+
+
+class ArchistBootSplashTests(unittest.TestCase):
+    def test_plymouth_theme_uses_archist_two_step_loading(self):
+        theme = (ROOT / "os/config/includes.chroot/usr/share/plymouth/themes/archist/archist.plymouth").read_text(encoding="utf-8")
+        self.assertIn("ModuleName=two-step", theme)
+        self.assertIn("BackgroundStartColor=0x071426", theme)
+        self.assertIn("ProgressBarForegroundColor=0x1688e8", theme)
+
+    def test_build_hook_generates_logo_and_loading_assets(self):
+        hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
+        self.assertIn('rsvg-convert -w 256 -h 256 -o "$PLYMOUTH_DIR/watermark.png"', hook)
+        self.assertIn('rsvg-convert -w 96 -h 96 -o "$PLYMOUTH_DIR/throbber-0.png"', hook)
+        self.assertIn('plymouth-set-default-theme archist', hook)
