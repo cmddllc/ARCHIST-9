@@ -23,9 +23,23 @@ if command -v rsvg-convert >/dev/null 2>&1 && [ -r /usr/share/pixmaps/archist-lo
     rsvg-convert -w 256 -h 256 -o "$PLYMOUTH_DIR/watermark.png" /usr/share/pixmaps/archist-logo.svg
     rsvg-convert -w 96 -h 96 -o "$PLYMOUTH_DIR/throbber-0.png" /usr/share/pixmaps/archist-logo.svg
 fi
+# Explicitly select ARCHIST as the system-wide Plymouth theme.
+# The setting is read when the initramfs starts Plymouth during boot.
+mkdir -p /etc/plymouth
+cat > /etc/plymouth/plymouthd.conf <<'EOF'
+[Daemon]
+Theme=archist
+ShowDelay=0
+DeviceScale=1
+EOF
+
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    # Plymouth is loaded from initramfs, so rebuild it after selecting ARCHIST.
-    plymouth-set-default-theme -R archist
+    plymouth-set-default-theme archist
+fi
+# Rebuild the initramfs so the ARCHIST theme and its A-symbol assets are
+# available before the real root filesystem is mounted.
+if command -v update-initramfs >/dev/null 2>&1; then
+    update-initramfs -u -k all
 fi
 update-desktop-database /usr/share/applications 2>/dev/null || true
 if command -v update-mime-database >/dev/null 2>&1; then
