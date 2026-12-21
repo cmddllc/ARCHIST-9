@@ -61,10 +61,10 @@ class InstallerPreflightTests(unittest.TestCase):
     def test_disk_inventory_excludes_partitions(self):
         parse = self.helpers["parse_disk_inventory"]
         output = (
-            "NAME SIZE MODEL TYPE\\n"
-            "/dev/sda 500G SSD disk\\n"
-            "/dev/sda1 512M part\\n"
-            "/dev/nvme0n1 1T NVMe disk\\n"
+            "NAME SIZE MODEL TYPE\n"
+            "/dev/sda 500G SSD disk\n"
+            "/dev/sda1 512M part\n"
+            "/dev/nvme0n1 1T NVMe disk\n"
         )
         self.assertEqual(parse(output), [
             "/dev/sda 500G SSD disk",
