@@ -15,6 +15,17 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
 fi
+
+# Build the ARCHIST Plymouth splash assets from the master vector logo.
+PLYMOUTH_DIR="/usr/share/plymouth/themes/archist"
+mkdir -p "$PLYMOUTH_DIR"
+if command -v rsvg-convert >/dev/null 2>&1 && [ -r /usr/share/pixmaps/archist-logo.svg ]; then
+    rsvg-convert -w 256 -h 256 -o "$PLYMOUTH_DIR/watermark.png" /usr/share/pixmaps/archist-logo.svg
+    rsvg-convert -w 96 -h 96 -o "$PLYMOUTH_DIR/throbber-0.png" /usr/share/pixmaps/archist-logo.svg
+fi
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme archist
+fi
 update-desktop-database /usr/share/applications 2>/dev/null || true
 if command -v update-mime-database >/dev/null 2>&1; then
     update-mime-database /usr/share/mime 2>/dev/null || true
