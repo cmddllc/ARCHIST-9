@@ -17,7 +17,7 @@ def load_helpers():
         "preflight_blockers",
         "format_preflight_status",
         "parse_disk_inventory",
-        "query_disk_inventory",
+        "query_disk_inventory",\n        "writable_disk_inventory",
     }
     helpers = [node for node in tree.body
                if isinstance(node, ast.FunctionDef) and node.name in names]
@@ -96,6 +96,19 @@ class InstallerPreflightTests(unittest.TestCase):
              "/dev/nvme0n1 — 1T — SSD — READ-ONLY"])
         self.assertIn("Removable storage detected", summary)
         self.assertIn("Read-only storage cannot be used", summary)
+
+    def test_writable_disk_inventory_excludes_read_only_targets(self):
+        writable = self.helpers["writable_disk_inventory"]
+        self.assertEqual(writable([
+            "/dev/sda — 500G — SSD",
+            "/dev/sdb — 32G — USB — REMOVABLE",
+            "/dev/nvme0n1 — 1T — SSD — READ-ONLY",
+        ]), [
+            "/dev/sda — 500G — SSD",
+            "/dev/sdb — 32G — USB — REMOVABLE",
+        ])
+        self.assertEqual(writable(["/dev/nvme0n1 — 1T — SSD — READ-ONLY"]), [])
+        self.assertEqual(writable([]), [])
 
     def test_disk_query_uses_bounded_json_lsblk_command(self):
         query = self.helpers["query_disk_inventory"]
