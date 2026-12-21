@@ -14,6 +14,18 @@ MUTED = "#a9b8ce"
 BLUE = "#347ff0"
 
 
+def build_update_commands(pkexec, install=False):
+    """Build conservative APT commands; upgrades never auto-remove packages."""
+    if not pkexec:
+        return []
+    commands = [[pkexec, "apt-get", "update"]]
+    if install:
+        commands.append([pkexec, "apt-get", "upgrade", "-y"])
+    else:
+        commands.append(["apt-get", "list", "--upgradable"])
+    return commands
+
+
 class UpdateCenter:
     def __init__(self, root):
         self.root = root
@@ -107,16 +119,15 @@ class UpdateCenter:
         self.root.after(100, self.poll)
 
     def check(self):
-        self.start([["pkexec", "apt-get", "update"]], "Checking repositories…")
+        self.start(build_update_commands(shutil.which("pkexec")), "Checking available updates…")
 
     def install(self):
         if not messagebox.askyesno("Confirm system update",
             "Install available package upgrades now? Review package changes "
             "and keep your computer connected to power.", parent=self.root):
             return
-        self.start([["pkexec", "apt-get", "update"],
-                    ["pkexec", "apt-get", "full-upgrade", "-y"]],
-                   "Installing system updates…")
+        self.start(build_update_commands(shutil.which("pkexec"), install=True),
+                   "Installing available upgrades…")
 
 
 if __name__ == "__main__":
