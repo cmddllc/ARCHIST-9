@@ -376,3 +376,16 @@ class UpdateCenterCommandTests(unittest.TestCase):
     def test_missing_policykit_blocks_package_operations(self):
         self.assertEqual(self.build(None), [])
         self.assertEqual(self.build(None, install=True), [])
+
+
+class ArchistTaskbarBrandingTests(unittest.TestCase):
+    def test_plasma_start_button_uses_archist_logo(self):
+        layout = (ROOT / "os/config/includes.chroot/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js").read_text(encoding="utf-8")
+        self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', layout)
+        self.assertIn('start.writeConfig("icon", "archist-logo")', layout)
+        self.assertIn('start.writeConfig("label", "ARCHIST")', layout)
+
+    def test_archist_logo_is_registered_in_hicolor_icon_theme(self):
+        hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
+        self.assertIn('/usr/share/icons/hicolor/scalable/apps', hook)
+        self.assertIn('archist-logo.svg', hook)
