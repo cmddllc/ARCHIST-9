@@ -98,6 +98,11 @@ def parse_disk_inventory(output):
     return disks
 
 
+def writable_disk_inventory(disks):
+    """Return disks that are not explicitly marked read-only."""
+    return [item for item in disks if "READ-ONLY" not in str(item)]
+
+
 def query_disk_inventory(run=subprocess.run):
     """Read whole-disk inventory; fail closed on command errors or timeouts."""
     try:
@@ -167,7 +172,7 @@ class Installer:
             ("System architecture: " + machine, is_supported_architecture(machine)),
         ]
         disks = query_disk_inventory()
-        checks.append(("At least one storage disk detected", bool(disks)))
+        checks.append(("At least one writable storage disk detected",\n                        bool(writable_disk_inventory(disks))))
         return checks, disks
 
     def launch(self):
