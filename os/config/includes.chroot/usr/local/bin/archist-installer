@@ -29,6 +29,17 @@ def find_calamares(which=shutil.which):
     return which("calamares") or which("calamares-install-debian")
 
 
+def authorized_installer_command(command, effective_uid, pkexec):
+    """Build an argument-safe launcher command or return None if authorization is unavailable."""
+    if not command:
+        return None
+    if effective_uid == 0:
+        return [command]
+    if not pkexec:
+        return None
+    return [pkexec, command]
+
+
 def preflight_blockers(checks):
     """Return failed mandatory preflight checks in their display order."""
     return [label for label, passed in checks if not passed]
@@ -143,17 +154,15 @@ class Installer:
             icon="warning", parent=self.root)
         if not accepted:
             return
+        launch_command = authorized_installer_command(
+            command, os.geteuid(), shutil.which("pkexec"))
+        if launch_command is None:
+            messagebox.showerror("Authorization unavailable",
+                "PolicyKit (pkexec) is not installed. Open the installer "
+                "from an administrator session.", parent=self.root)
+            return
         try:
-            if os.geteuid() == 0:
-                subprocess.Popen([command], start_new_session=True)
-            else:
-                pkexec = shutil.which("pkexec")
-                if not pkexec:
-                    messagebox.showerror("Authorization unavailable",
-                        "PolicyKit (pkexec) is not installed. Open the installer "
-                        "from an administrator session.", parent=self.root)
-                    return
-                subprocess.Popen([pkexec, command], start_new_session=True)
+            subprocess.Popen(launch_command, start_new_session=True)
             self.root.destroy()
         except OSError as exc:
             messagebox.showerror("Could not start installer", str(exc),
