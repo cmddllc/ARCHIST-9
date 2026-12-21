@@ -88,6 +88,15 @@ class InstallerPreflightTests(unittest.TestCase):
         self.assertIn("⚠  Disk detected", summary)
         self.assertIn("No disk inventory available", summary)
 
+    def test_status_warns_about_removable_and_read_only_disks(self):
+        render = self.helpers["format_preflight_status"]
+        summary = render(
+            [("Disk detected", True)],
+            ["/dev/sda — 32G — USB — REMOVABLE",
+             "/dev/nvme0n1 — 1T — SSD — READ-ONLY"])
+        self.assertIn("Removable storage detected", summary)
+        self.assertIn("Read-only storage cannot be used", summary)
+
     def test_disk_query_uses_bounded_json_lsblk_command(self):
         query = self.helpers["query_disk_inventory"]
         calls = []
