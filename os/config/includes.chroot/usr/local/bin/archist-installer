@@ -51,6 +51,10 @@ def format_preflight_status(checks, disks):
     lines = [("✓  " if ok else "⚠  ") + label for label, ok in checks]
     lines += ["", "Detected storage devices (choose carefully in Calamares):"]
     lines += ["  •  " + item for item in (disks or ["No disk inventory available"])]
+    if any("REMOVABLE" in item for item in disks):
+        lines += ["", "⚠  Removable storage detected. Verify the target disk carefully."]
+    if any("READ-ONLY" in item for item in disks):
+        lines += ["⚠  Read-only storage cannot be used as an installation target."]
     return "\n".join(lines)
 
 
