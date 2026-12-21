@@ -1,5 +1,6 @@
 """Headless safety regression tests for the ARCHIST installer preflight."""
 import ast
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -16,10 +17,11 @@ def load_helpers():
         "preflight_blockers",
         "format_preflight_status",
         "parse_disk_inventory",
+        "query_disk_inventory",
     }
     helpers = [node for node in tree.body
                if isinstance(node, ast.FunctionDef) and node.name in names]
-    namespace = {}
+    namespace = {"subprocess": subprocess}
     module = ast.Module(body=helpers, type_ignores=[])
     exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
     return namespace
@@ -85,6 +87,40 @@ class InstallerPreflightTests(unittest.TestCase):
         summary = render([("Disk detected", False)], [])
         self.assertIn("⚠  Disk detected", summary)
         self.assertIn("No disk inventory available", summary)
+
+    def test_disk_query_uses_bounded_json_lsblk_command(self):
+        query = self.helpers["query_disk_inventory"]
+        calls = []
+
+        def fake_run(command, **kwargs):
+            calls.append((command, kwargs))
+            return type("Result", (), {
+                "returncode": 0,
+                "stdout": '{"blockdevices":[{"name":"sda","size":"500G","model":"SSD","type":"disk"}]}',
+            })()
+
+        self.assertEqual(query(fake_run), ["/dev/sda — 500G — SSD"])
+        self.assertEqual(calls, [(
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE"],
+            {"text": True, "capture_output": True, "timeout": 10},
+        )])
+
+    def test_disk_query_fails_closed_on_nonzero_exit(self):
+        query = self.helpers["query_disk_inventory"]
+        result = type("Result", (), {"returncode": 1, "stdout": '{"blockdevices":[]}'} )()
+        self.assertEqual(query(lambda *args, **kwargs: result), [])
+
+    def test_disk_query_fails_closed_on_timeout_and_os_error(self):
+        query = self.helpers["query_disk_inventory"]
+
+        def timeout(*args, **kwargs):
+            raise subprocess.TimeoutExpired("lsblk", 10)
+
+        def unavailable(*args, **kwargs):
+            raise OSError("lsblk unavailable")
+
+        self.assertEqual(query(timeout), [])
+        self.assertEqual(query(unavailable), [])
 
 
 if __name__ == "__main__":
