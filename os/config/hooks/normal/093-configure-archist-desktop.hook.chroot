@@ -24,7 +24,8 @@ if command -v rsvg-convert >/dev/null 2>&1 && [ -r /usr/share/pixmaps/archist-lo
     rsvg-convert -w 96 -h 96 -o "$PLYMOUTH_DIR/throbber-0.png" /usr/share/pixmaps/archist-logo.svg
 fi
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    plymouth-set-default-theme archist
+    # Plymouth is loaded from initramfs, so rebuild it after selecting ARCHIST.
+    plymouth-set-default-theme -R archist
 fi
 update-desktop-database /usr/share/applications 2>/dev/null || true
 if command -v update-mime-database >/dev/null 2>&1; then
