@@ -56,6 +56,8 @@ def format_preflight_status(checks, disks):
 
 def parse_disk_inventory(output):
     """Parse lsblk JSON, retaining a legacy text fallback for existing callers."""
+    import json
+
     try:
         payload = json.loads(output)
     except (TypeError, ValueError):
