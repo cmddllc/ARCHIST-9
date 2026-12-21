@@ -46,6 +46,16 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIn("diagnostic(s) need attention", source)
         self.assertIn("[SKIP] Optional tool not installed:", source)
 
+    def test_scan_clears_previous_results_before_new_run(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('self.output.delete("1.0", "end")', source)
+
+    def test_worker_always_sends_completion_event(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("finally:", source)
+        self.assertIn("self.events.put((None, failures))", source)
+        self.assertIn("No requested diagnostic tools are available.", source)
+
     def test_controls_are_disabled_while_diagnostics_run(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('self.scan_button.configure(state="disabled")', source)
