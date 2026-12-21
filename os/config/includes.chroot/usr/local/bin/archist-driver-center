@@ -9,6 +9,17 @@ import tkinter as tk
 BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
 
 
+def split_available_commands(commands, which):
+    """Separate runnable diagnostics from missing optional system tools."""
+    ready, missing = [], []
+    for command in commands:
+        if which(command[0]):
+            ready.append(command)
+        else:
+            missing.append(command[0])
+    return ready, missing
+
+
 class DriverCenter:
     def __init__(self, root):
         self.root = root
@@ -26,10 +37,12 @@ class DriverCenter:
         self.output.pack(fill="both", expand=True, padx=22, pady=16)
         bar = tk.Frame(root, bg=BG)
         bar.pack(fill="x", padx=22, pady=(0, 16))
-        tk.Button(bar, text="Scan Hardware", command=self.scan, bg=BLUE, fg="white",
-                  relief="flat", padx=13, pady=9).pack(side="left", padx=4)
-        tk.Button(bar, text="Check Firmware", command=self.firmware, bg="#34445c", fg="white",
-                  relief="flat", padx=13, pady=9).pack(side="left", padx=4)
+        self.scan_button = tk.Button(bar, text="Scan Hardware", command=self.scan, bg=BLUE, fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.scan_button.pack(side="left", padx=4)
+        self.firmware_button = tk.Button(bar, text="Check Firmware", command=self.firmware, bg="#34445c", fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.firmware_button.pack(side="left", padx=4)
         self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
         self.status.pack(side="right")
         root.after(100, self.poll)
@@ -53,6 +66,8 @@ class DriverCenter:
         if getattr(self, "busy", False):
             return
         self.busy = True
+        self.scan_button.configure(state="disabled")
+        self.firmware_button.configure(state="disabled")
         self.status.configure(text=title + "…")
         threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
 
@@ -71,10 +86,15 @@ class DriverCenter:
     def poll(self):
         try:
             while True:
-                line, _code = self.events.get_nowait()
+                line, code = self.events.get_nowait()
                 if line is None:
                     self.busy = False
-                    self.status.configure(text="Scan complete")
+                    self.scan_button.configure(state="normal")
+                    self.firmware_button.configure(state="normal")
+                    self.status.configure(text="Complete" if code == 0 else
+                                          str(code) + " diagnostic(s) need attention")
+                    self.output.insert("end", "\\nDiagnostics completed.\\n" if code == 0 else
+                                       "\\nDiagnostics completed with " + str(code) + " warning(s).\\n")
                 elif line:
                     self.output.insert("end", line)
                     self.output.see("end")
