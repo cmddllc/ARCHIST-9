@@ -7,9 +7,11 @@ panel.alignment = "left"
 panel.floating = false
 
 // ARCHIST-branded Start button at the far left.
+// Use the absolute SVG path: Kickoff supports custom image paths and this
+// avoids icon-theme lookup/cache differences in the live session.
 var start = panel.addWidget("org.kde.plasma.kickoff")
 start.currentConfigGroup = ["General"]
-start.writeConfig("icon", "archist-logo")
+start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")
 start.writeConfig("label", "ARCHIST")
 
 // Pinned applications and running-window buttons share one icon task manager.
