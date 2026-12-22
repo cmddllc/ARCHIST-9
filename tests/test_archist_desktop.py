@@ -382,7 +382,9 @@ class ArchistTaskbarBrandingTests(unittest.TestCase):
     def test_plasma_start_button_uses_archist_logo(self):
         layout = (ROOT / "os/config/includes.chroot/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js").read_text(encoding="utf-8")
         self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', layout)
-        self.assertIn('start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")', layout)
+        self.assertIn('start.writeConfig("icon", "archist-logo")', layout)
+        self.assertNotIn("start-here-kde", layout)
+        self.assertNotIn("windows", layout.lower())
         self.assertIn('start.writeConfig("label", "ARCHIST")', layout)
 
     def test_archist_logo_is_registered_in_hicolor_icon_theme(self):
