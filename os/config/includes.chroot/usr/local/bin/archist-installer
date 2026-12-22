@@ -55,6 +55,8 @@ def format_preflight_status(checks, disks):
         lines += ["", "⚠  Removable storage detected. Verify the target disk carefully."]
     if any("READ-ONLY" in item for item in disks):
         lines += ["⚠  Read-only storage cannot be used as an installation target."]
+    if any("LIVE MEDIA" in item for item in disks):
+        lines += ["⚠  Live USB/DVD media is excluded from install targets. Do not select it in Calamares."]
     return "\n".join(lines)
 
 
@@ -89,6 +91,13 @@ def parse_disk_inventory(output):
         size = str(device.get("size") or "Unknown size").strip()
         model = str(device.get("model") or "Unknown model").strip()
         flags = []
+        mountpoints = device.get("mountpoints") or []
+        if isinstance(mountpoints, str):
+            mountpoints = [mountpoints]
+        live_mounts = ("/run/live/medium", "/lib/live/mount/medium", "/cdrom")
+        if any(str(point).rstrip("/") == mount or str(point).startswith(mount + "/")
+               for point in mountpoints if point for mount in live_mounts):
+            flags.append("LIVE MEDIA")
         if str(device.get("rm", "0")).strip().lower() in ("1", "true", "yes"):
             flags.append("REMOVABLE")
         if str(device.get("ro", "0")).strip().lower() in ("1", "true", "yes"):
@@ -99,15 +108,16 @@ def parse_disk_inventory(output):
 
 
 def writable_disk_inventory(disks):
-    """Return disks that are not explicitly marked read-only."""
-    return [item for item in disks if "READ-ONLY" not in str(item)]
+    """Return writable disks, excluding read-only devices and detected live media."""
+    return [item for item in disks
+            if "READ-ONLY" not in str(item) and "LIVE MEDIA" not in str(item)]
 
 
 def query_disk_inventory(run=subprocess.run):
     """Read whole-disk inventory; fail closed on command errors or timeouts."""
     try:
         result = run(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO"],
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
             text=True, capture_output=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return []
