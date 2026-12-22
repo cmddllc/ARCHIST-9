@@ -424,7 +424,7 @@ class ArchistBootloaderBrandingTests(unittest.TestCase):
         self.assertIn('ARCHIST OS - Boot Menu', hook)
         self.assertIn('desktop-image: "/isolinux/splash.png"', hook)
         self.assertIn('Start ARCHIST OS', hook)
-        self.assertIn('ARCHIST BIOS and UEFI boot branding applied.', hook)
+        self.assertIn('ARCHIST BIOS/UEFI branding and live persistence boot arguments applied.', hook)
 
     def test_bootloader_branding_is_validated_in_iso_pipeline(self):
         workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
