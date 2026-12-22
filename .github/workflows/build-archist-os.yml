@@ -84,7 +84,9 @@ jobs:
           grep -q 'ARCHIST OS - Boot Menu' /tmp/archist-syslinux-menu.cfg
           grep -q 'Start ARCHIST OS' /tmp/archist-syslinux-live.cfg
           grep -q 'ARCHIST OS' /tmp/archist-grub.cfg
-          echo "ARCHIST BIOS and UEFI boot branding is present in the ISO."
+          grep -Eq '^[[:space:]]*append .*boot=live.*persistence' /tmp/archist-syslinux-live.cfg
+          grep -Eq '^[[:space:]]*linux[[:space:]].*boot=live.*persistence' /tmp/archist-grub.cfg
+          echo "ARCHIST BIOS/UEFI branding and live persistence arguments are present in the ISO."
 
       - name: Inspect built OS identity and required ARCHIST components
         run: |
