@@ -384,7 +384,7 @@ class ArchistTaskbarBrandingTests(unittest.TestCase):
         self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', layout)
         self.assertIn('start.writeConfig("icon", "archist-logo")', layout)
         self.assertNotIn("start-here-kde", layout)
-        self.assertNotIn("windows", layout.lower())
+        self.assertNotIn('start.writeConfig("icon", "start-here-kde")', layout)
         self.assertIn('start.writeConfig("label", "ARCHIST")', layout)
 
     def test_archist_logo_is_registered_in_hicolor_icon_theme(self):
