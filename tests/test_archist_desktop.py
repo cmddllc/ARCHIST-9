@@ -432,3 +432,18 @@ class ArchistBootloaderBrandingTests(unittest.TestCase):
         self.assertIn("095-brand-bootloader.hook.binary", workflow)
         self.assertIn("Inspect ARCHIST BIOS and UEFI boot branding", workflow)
         self.assertIn("640 x 480", workflow)
+
+
+class ArchistLivePersistenceTests(unittest.TestCase):
+    def test_bios_and_uefi_live_entries_enable_optional_persistence(self):
+        hook = (ROOT / "os/config/hooks/normal/095-brand-bootloader.hook.binary").read_text(encoding="utf-8")
+        self.assertIn('append .*boot=live', hook)
+        self.assertIn('linux[[:space:]].*boot=live', hook)
+        self.assertIn('persistence', hook)
+        self.assertIn('Keep generated kernel/initrd paths', hook)
+
+    def test_live_usb_persistence_guide_documents_volume_label_and_union(self):
+        guide = (ROOT / "os/config/bootloaders/README.md").read_text(encoding="utf-8")
+        self.assertIn('persistence', guide)
+        self.assertIn('persistence.conf', guide)
+        self.assertIn('/ union', guide)
