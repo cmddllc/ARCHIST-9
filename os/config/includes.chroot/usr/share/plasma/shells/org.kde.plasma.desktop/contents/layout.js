@@ -11,7 +11,7 @@ panel.floating = false
 // avoids icon-theme lookup/cache differences in the live session.
 var start = panel.addWidget("org.kde.plasma.kickoff")
 start.currentConfigGroup = ["General"]
-start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")
+start.writeConfig("icon", "archist-logo")
 start.writeConfig("label", "ARCHIST")
 
 // Pinned applications and running-window buttons share one icon task manager.
