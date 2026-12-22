@@ -407,3 +407,28 @@ class ArchistBootSplashTests(unittest.TestCase):
         self.assertIn('plymouth-set-default-theme archist', hook)
         self.assertIn('Theme=archist', hook)
         self.assertIn('update-initramfs -u -k all', hook)
+
+
+class ArchistBootloaderBrandingTests(unittest.TestCase):
+    def test_master_splash_is_archist_branded_svg(self):
+        splash = (ROOT / "os/config/bootloaders/archist-splash.svg").read_text(encoding="utf-8")
+        self.assertIn('<svg', splash)
+        self.assertIn('width="640" height="480"', splash)
+        self.assertIn("ARCHIST OS", splash)
+        self.assertIn("#39f1e8", splash)
+
+    def test_binary_hook_brands_bios_and_uefi_without_replacing_boot_arguments(self):
+        hook = (ROOT / "os/config/hooks/normal/095-brand-bootloader.hook.binary").read_text(encoding="utf-8")
+        self.assertIn('binary/isolinux/splash.png', hook)
+        self.assertIn('binary/boot/grub/splash.png', hook)
+        self.assertIn('ARCHIST OS - Boot Menu', hook)
+        self.assertIn('desktop-image: "/isolinux/splash.png"', hook)
+        self.assertIn('Start ARCHIST OS', hook)
+        self.assertIn('ARCHIST BIOS and UEFI boot branding applied.', hook)
+
+    def test_bootloader_branding_is_validated_in_iso_pipeline(self):
+        workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
+        self.assertIn("librsvg2-bin", workflow)
+        self.assertIn("095-brand-bootloader.hook.binary", workflow)
+        self.assertIn("Inspect ARCHIST BIOS and UEFI boot branding", workflow)
+        self.assertIn("640 x 480", workflow)
