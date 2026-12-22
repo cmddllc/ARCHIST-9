@@ -68,7 +68,7 @@ class InstallerPreflightTests(unittest.TestCase):
                 {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk", "rm": false, "ro": false, "mountpoints": [null]},
                 {"name": "sda1", "size": "512M", "model": null, "type": "part"},
                 {"name": "nvme0n1", "size": "1T", "model": "NVMe Drive", "type": "DISK", "rm": 0, "ro": 1},
-                {"name": "sdb", "size": "32G", "model": null, "type": "disk", "rm": 1, "ro": 0, "mountpoints": ["/run/live/medium"]},
+                {"name": "sdb", "size": "32G", "model": null, "type": "disk", "rm": 1, "ro": 0, "mountpoints": [null], "children": [{"name": "sdb1", "type": "part", "mountpoints": ["/run/live/medium"]}]},
                 {"name": "", "size": "8G", "model": "Invalid", "type": "disk"}
             ]
         }"""
@@ -132,7 +132,7 @@ class InstallerPreflightTests(unittest.TestCase):
 
         self.assertEqual(query(fake_run), ["/dev/sda — 500G — SSD"])
         self.assertEqual(calls, [(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
+            ["lsblk", "--json", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
             {"text": True, "capture_output": True, "timeout": 10},
         )])
 
