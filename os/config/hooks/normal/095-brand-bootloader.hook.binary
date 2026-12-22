@@ -33,8 +33,8 @@ if [ -f "$BINARY_DIR/isolinux/menu.cfg" ]; then
 fi
 if [ -f "$BINARY_DIR/isolinux/live.cfg" ]; then
     sed -i \
+        -e 's/menu label \^Live.*failsafe.*/menu label ^Start ARCHIST OS (failsafe)/' \
         -e 's/menu label \^Live.*/menu label ^Start ARCHIST OS/' \
-        -e 's/menu label \^Start ARCHIST OS.*failsafe.*/menu label ^Start ARCHIST OS (failsafe)/' \
         "$BINARY_DIR/isolinux/live.cfg"
 fi
 if [ -f "$BINARY_DIR/isolinux/install.cfg" ]; then
@@ -85,7 +85,7 @@ EOF
 GRUB_CONFIG="$BINARY_DIR/boot/grub/grub.cfg"
 if [ -f "$GRUB_CONFIG" ]; then
     sed -i \
-        -e 's/Debian GNU\\/Linux/ARCHIST OS/g' \
+        -e 's|Debian GNU/Linux|ARCHIST OS|g' \
         -e 's/Live system/Start ARCHIST OS/g' \
         -e 's/Graphical install/Install ARCHIST OS/g' \
         "$GRUB_CONFIG"
