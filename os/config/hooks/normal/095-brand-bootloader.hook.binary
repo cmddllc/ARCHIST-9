@@ -44,6 +44,12 @@ if [ -f "$BINARY_DIR/isolinux/install.cfg" ]; then
         "$BINARY_DIR/isolinux/install.cfg"
 fi
 
+# Enable Debian live-boot persistence when a USB persistence volume exists.
+if [ -f "$BINARY_DIR/isolinux/live.cfg" ]; then
+    sed -i '/^[[:space:]]*append .*boot=live/ { /persistence/! s/$/ persistence/; }' \
+        "$BINARY_DIR/isolinux/live.cfg"
+fi
+
 # Apply a clean, high-contrast ARCHIST theme to the UEFI GRUB menu.
 GRUB_THEME="$BINARY_DIR/boot/grub/live-theme/theme.txt"
 mkdir -p "$(dirname "$GRUB_THEME")"
@@ -89,6 +95,9 @@ if [ -f "$GRUB_CONFIG" ]; then
         -e 's/Live system/Start ARCHIST OS/g' \
         -e 's/Graphical install/Install ARCHIST OS/g' \
         "$GRUB_CONFIG"
+    # Keep generated kernel/initrd paths and existing arguments intact.
+    sed -i '/^[[:space:]]*linux[[:space:]].*boot=live/ { /persistence/! s/$/ persistence/; }' \
+        "$GRUB_CONFIG"
 fi
 
-echo "ARCHIST BIOS and UEFI boot branding applied."
+echo "ARCHIST BIOS/UEFI branding and live persistence boot arguments applied."
