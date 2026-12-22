@@ -65,17 +65,17 @@ class InstallerPreflightTests(unittest.TestCase):
         parse = self.helpers["parse_disk_inventory"]
         output = """{
             "blockdevices": [
-                {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk", "rm": false, "ro": false},
+                {"name": "sda", "size": "500G", "model": "Samsung SSD 870", "type": "disk", "rm": false, "ro": false, "mountpoints": [null]},
                 {"name": "sda1", "size": "512M", "model": null, "type": "part"},
                 {"name": "nvme0n1", "size": "1T", "model": "NVMe Drive", "type": "DISK", "rm": 0, "ro": 1},
-                {"name": "sdb", "size": "32G", "model": null, "type": "disk", "rm": 1, "ro": 0},
+                {"name": "sdb", "size": "32G", "model": null, "type": "disk", "rm": 1, "ro": 0, "mountpoints": ["/run/live/medium"]},
                 {"name": "", "size": "8G", "model": "Invalid", "type": "disk"}
             ]
         }"""
         self.assertEqual(parse(output), [
             "/dev/sda — 500G — Samsung SSD 870",
             "/dev/nvme0n1 — 1T — NVMe Drive — READ-ONLY",
-            "/dev/sdb — 32G — Unknown model — REMOVABLE",
+            "/dev/sdb — 32G — Unknown model — LIVE MEDIA, REMOVABLE",
         ])
 
     def test_disk_inventory_rejects_invalid_json(self):
@@ -98,11 +98,19 @@ class InstallerPreflightTests(unittest.TestCase):
         self.assertIn("Removable storage detected", summary)
         self.assertIn("Read-only storage cannot be used", summary)
 
+    def test_status_warns_when_live_media_is_detected(self):
+        render = self.helpers["format_preflight_status"]
+        summary = render(
+            [("Writable storage detected", True)],
+            ["/dev/sdb — 32G — USB — LIVE MEDIA, REMOVABLE"])
+        self.assertIn("Live USB/DVD media is excluded", summary)
+
     def test_writable_disk_inventory_excludes_read_only_targets(self):
         writable = self.helpers["writable_disk_inventory"]
         self.assertEqual(writable([
             "/dev/sda — 500G — SSD",
             "/dev/sdb — 32G — USB — REMOVABLE",
+            "/dev/sdc — 16G — Live USB — LIVE MEDIA, REMOVABLE",
             "/dev/nvme0n1 — 1T — SSD — READ-ONLY",
         ]), [
             "/dev/sda — 500G — SSD",
@@ -124,7 +132,7 @@ class InstallerPreflightTests(unittest.TestCase):
 
         self.assertEqual(query(fake_run), ["/dev/sda — 500G — SSD"])
         self.assertEqual(calls, [(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO"],
+            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
             {"text": True, "capture_output": True, "timeout": 10},
         )])
 
