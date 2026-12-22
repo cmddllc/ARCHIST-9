@@ -91,12 +91,23 @@ def parse_disk_inventory(output):
         size = str(device.get("size") or "Unknown size").strip()
         model = str(device.get("model") or "Unknown model").strip()
         flags = []
-        mountpoints = device.get("mountpoints") or []
-        if isinstance(mountpoints, str):
-            mountpoints = [mountpoints]
+        def descendant_mountpoints(node):
+            points = node.get("mountpoints") or []
+            if isinstance(points, str):
+                points = [points]
+            for point in points:
+                if point:
+                    yield str(point)
+            children = node.get("children") or []
+            if isinstance(children, list):
+                for child in children:
+                    if isinstance(child, dict):
+                        yield from descendant_mountpoints(child)
+
+        mountpoints = list(descendant_mountpoints(device))
         live_mounts = ("/run/live/medium", "/lib/live/mount/medium", "/cdrom")
-        if any(str(point).rstrip("/") == mount or str(point).startswith(mount + "/")
-               for point in mountpoints if point for mount in live_mounts):
+        if any(point.rstrip("/") == mount or point.startswith(mount + "/")
+               for point in mountpoints for mount in live_mounts):
             flags.append("LIVE MEDIA")
         if str(device.get("rm", "0")).strip().lower() in ("1", "true", "yes"):
             flags.append("REMOVABLE")
@@ -117,7 +128,7 @@ def query_disk_inventory(run=subprocess.run):
     """Read whole-disk inventory; fail closed on command errors or timeouts."""
     try:
         result = run(
-            ["lsblk", "--json", "--nodeps", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
+            ["lsblk", "--json", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
             text=True, capture_output=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return []
