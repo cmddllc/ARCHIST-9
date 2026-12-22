@@ -44,8 +44,9 @@ jobs:
             debian:trixie bash -euxo pipefail -c '
               apt-get update
               DEBIAN_FRONTEND=noninteractive apt-get install -y \
-                live-build debootstrap squashfs-tools xorriso \
+                live-build debootstrap squashfs-tools xorriso librsvg2-bin \
                 grub-pc-bin grub-efi-amd64-bin mtools dosfstools isolinux syslinux-common
+              chmod +x config/hooks/normal/095-brand-bootloader.hook.binary
               lb config
               lb build
             '
@@ -64,6 +65,25 @@ jobs:
           sudo apt-get install -y xorriso
           xorriso -indev ARCHIST-OS-Alpha-amd64.iso -report_el_torito plain | tee el-torito-report.txt
           grep -Eqi '0xEF|UEFI' el-torito-report.txt
+
+      - name: Inspect ARCHIST BIOS and UEFI boot branding
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xorriso file
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /isolinux/splash.png /tmp/archist-bios-splash.png
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /boot/grub/live-theme/theme.txt /tmp/archist-grub-theme.txt
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /isolinux/menu.cfg /tmp/archist-syslinux-menu.cfg
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /isolinux/live.cfg /tmp/archist-syslinux-live.cfg
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /boot/grub/grub.cfg /tmp/archist-grub.cfg
+          test -s /tmp/archist-bios-splash.png
+          file /tmp/archist-bios-splash.png | grep -Eq 'PNG image data, 640 x 480'
+          grep -q 'desktop-image: "/isolinux/splash.png"' /tmp/archist-grub-theme.txt
+          grep -q 'id = "__timeout__"' /tmp/archist-grub-theme.txt
+          grep -q 'ARCHIST OS - Boot Menu' /tmp/archist-syslinux-menu.cfg
+          grep -q 'Start ARCHIST OS' /tmp/archist-syslinux-live.cfg
+          grep -q 'ARCHIST OS' /tmp/archist-grub.cfg
+          echo "ARCHIST BIOS and UEFI boot branding is present in the ISO."
 
       - name: Inspect built OS identity and required ARCHIST components
         run: |
