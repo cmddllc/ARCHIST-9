@@ -402,4 +402,6 @@ class ArchistBootSplashTests(unittest.TestCase):
         hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
         self.assertIn('rsvg-convert -w 256 -h 256 -o "$PLYMOUTH_DIR/watermark.png"', hook)
         self.assertIn('rsvg-convert -w 96 -h 96 -o "$PLYMOUTH_DIR/throbber-0.png"', hook)
-        self.assertIn('plymouth-set-default-theme -R archist', hook)
+        self.assertIn('plymouth-set-default-theme archist', hook)
+        self.assertIn('Theme=archist', hook)
+        self.assertIn('update-initramfs -u -k all', hook)
