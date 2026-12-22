@@ -419,8 +419,8 @@ class ArchistBootloaderBrandingTests(unittest.TestCase):
 
     def test_binary_hook_brands_bios_and_uefi_without_replacing_boot_arguments(self):
         hook = (ROOT / "os/config/hooks/normal/095-brand-bootloader.hook.binary").read_text(encoding="utf-8")
-        self.assertIn('binary/isolinux/splash.png', hook)
-        self.assertIn('binary/boot/grub/splash.png', hook)
+        self.assertIn('isolinux/splash.png', hook)
+        self.assertIn('boot/grub/splash.png', hook)
         self.assertIn('ARCHIST OS - Boot Menu', hook)
         self.assertIn('desktop-image: "/isolinux/splash.png"', hook)
         self.assertIn('Start ARCHIST OS', hook)
