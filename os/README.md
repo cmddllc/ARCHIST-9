@@ -11,6 +11,10 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 - ARCHIST Control Center provides system information and maintenance shortcuts.
 - ARCHIST Welcome is a first-run dashboard with shortcuts to settings, Store, Files, compatibility tools and updates.
 
+## Live USB
+
+- The BIOS and UEFI live boot entries enable optional Debian live-boot persistence. A standard USB works as a non-persistent live session; to keep changes, add a second ext4 USB partition labeled `persistence` with `/ union` in its root `persistence.conf`. See [the Live USB and persistence guide](config/bootloaders/README.md). Back up the USB before repartitioning; physical USB testing is still required.
+
 ## Installer and first boot
 
 - The ARCHIST installer launcher performs availability, graphical-session, amd64 architecture and detected-storage inventory checks before opening Calamares. It never chooses or formats a disk automatically.
