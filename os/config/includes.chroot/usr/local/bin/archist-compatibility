@@ -15,7 +15,8 @@ case "${1:-status}" in
   done
   echo "Linux apps: use Discover / APT / Flatpak."
   echo "Windows apps: Wine compatibility varies by application."
-  echo "Android apps: Waydroid requires supported binder, graphics and session setup."
+  echo "Android apps: Waydroid setup uses Debian 13 backports; requires Binder and a Wayland session."
+  echo "macOS apps: Darling is not bundled in this alpha. iPhone/iPad apps are unsupported."
   ;;
  steam)
   exec /usr/local/bin/archist-setup-steam
