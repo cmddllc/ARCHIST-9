@@ -578,3 +578,30 @@ class WorkflowValidationTests(unittest.TestCase):
                           "archist-update-center", "archist-install-exe",
                           "archist-install-apk", "archist-compatibility"):
             self.assertIn(component, workflow)
+
+
+class WindowsAndroidInstallerIntegrationTests(unittest.TestCase):
+    def test_exe_msi_launcher_checks_pe_signature_and_confirms_execution(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
+        self.assertIn('*.exe|*.msi)', script)
+        self.assertIn('!= "MZ"', script)
+        self.assertIn('Run this Windows installer with Wine?', script)
+        self.assertIn('wine msiexec /i "$FILE"', script)
+
+    def test_apk_launcher_validates_archive_manifest_and_confirms_install(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-apk").read_text(encoding="utf-8")
+        self.assertIn('unzip -tq "$FILE"', script)
+        self.assertIn("AndroidManifest.xml", script)
+        self.assertIn("Set up Android app support now?", script)
+        self.assertIn("Install this APK in the Waydroid Android environment?", script)
+        self.assertIn('waydroid app install "$FILE"', script)
+
+    def test_desktop_handlers_register_exe_msi_and_apk_types(self):
+        apps = ROOT / "os/config/includes.chroot/usr/share/applications"
+        exe = (apps / "archist-install-exe.desktop").read_text(encoding="utf-8")
+        apk = (apps / "archist-install-apk.desktop").read_text(encoding="utf-8")
+        self.assertIn("application/x-msi", exe)
+        self.assertIn("application/x-ms-dos-executable", exe)
+        self.assertIn("application/vnd.android.package-archive", apk)
+        self.assertIn("%f", exe)
+        self.assertIn("%f", apk)

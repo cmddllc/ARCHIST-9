@@ -1,11 +1,64 @@
 #!/bin/bash
 set -euo pipefail
+
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
   echo "Usage: archist-install-apk /path/to/application.apk" >&2
   exit 2
 fi
-if ! command -v waydroid >/dev/null 2>&1; then
-  echo "Waydroid is not installed. Run archist-setup-android first." >&2
+FILE="$(realpath -- "$1")"
+
+# APKs are ZIP containers. Reject corrupt/non-APK files before handing them
+# to Android; never execute the contents on the host.
+if ! command -v unzip >/dev/null 2>&1 || ! unzip -tq "$FILE" >/dev/null 2>&1; then
+  echo "This file is not a valid readable APK/ZIP archive." >&2
   exit 1
 fi
-waydroid app install "$1"
+if ! unzip -Z1 "$FILE" 2>/dev/null | grep -qx 'AndroidManifest.xml'; then
+  echo "The archive does not contain an AndroidManifest.xml; it may not be an APK." >&2
+  exit 1
+fi
+
+setup_android() {
+  echo "Starting ARCHIST Android compatibility setup…"
+  if { [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; } && command -v konsole >/dev/null 2>&1; then
+    konsole -e /usr/local/bin/archist-setup-android
+  else
+    /usr/local/bin/archist-setup-android
+  fi
+}
+
+if ! command -v waydroid >/dev/null 2>&1; then
+  if command -v zenity >/dev/null 2>&1; then
+    zenity --question --title="ARCHIST Android Support" \
+      --text="Waydroid is not installed. Set up Android app support now?\n\nThis downloads Android system images and requires Binder kernel support." || exit 0
+    setup_android
+  else
+    echo "Waydroid is not installed. Run archist-setup-android first." >&2
+    exit 1
+  fi
+fi
+
+if ! command -v waydroid >/dev/null 2>&1; then
+  echo "Waydroid setup did not complete. Run archist-setup-android and retry." >&2
+  exit 1
+fi
+
+if command -v zenity >/dev/null 2>&1; then
+  zenity --question --title="Install Android application" \
+    --text="Install this APK in the Waydroid Android environment?\n\n$FILE\n\nOnly install apps from sources you trust." || exit 0
+fi
+
+# Start the container when possible; the user's Android session can be started
+# from the desktop after installation if it is not already running.
+if ! waydroid status 2>/dev/null | grep -qi 'Container: RUNNING'; then
+  if [ "$(id -u)" -eq 0 ]; then
+    systemctl start waydroid-container
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec systemctl start waydroid-container
+  else
+    echo "Waydroid container is stopped. Start it with: sudo systemctl start waydroid-container" >&2
+    exit 1
+  fi
+fi
+
+exec waydroid app install "$FILE"

@@ -2,10 +2,20 @@
 set -euo pipefail
 
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-  echo "Usage: archist-install-exe /path/to/program.exe" >&2
+  echo "Usage: archist-install-exe /path/to/program.exe|program.msi" >&2
   exit 2
 fi
 FILE="$(realpath -- "$1")"
+case "${FILE,,}" in
+  *.exe|*.msi) ;;
+  *) echo "Unsupported Windows installer type. Choose an .exe or .msi file." >&2; exit 2 ;;
+esac
+# Windows PE installers begin with the DOS MZ signature. This is a basic
+# sanity check, not a malware scan or a guarantee that the program is safe.
+if [ "$(head -c 2 -- "$FILE")" != "MZ" ]; then
+  echo "This file does not have a Windows MZ executable signature." >&2
+  exit 1
+fi
 
 setup_wine() {
   echo "Windows support is not fully configured. Starting the ARCHIST Wine setup…"
@@ -31,8 +41,7 @@ if ! command -v wine >/dev/null 2>&1; then
   exit 1
 fi
 
-# The base ISO includes Wine64, while 32-bit Windows applications also need
-# the optional i386 runtime configured by archist-setup-wine.
+# The base ISO includes Wine64; many older installers also need wine32:i386.
 if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok installed'; then
   if command -v zenity >/dev/null 2>&1; then
     if zenity --question --title="ARCHIST 32-bit Windows support" \
@@ -40,7 +49,7 @@ if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok 
       setup_wine
     fi
   else
-    printf '%s\n' "Note: wine32:i386 is not installed; some 32-bit Windows applications may fail."
+    printf '%s\\n' "Note: wine32:i386 is not installed; some 32-bit Windows applications may fail."
   fi
   if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok installed'; then
     echo "Continuing with the installed Wine runtime. If this app needs 32-bit support, run archist-setup-wine and retry."
@@ -49,7 +58,7 @@ fi
 
 if command -v zenity >/dev/null 2>&1; then
   zenity --question --title="Run Windows application" \
-    --text="Run this Windows executable with Wine?\n\n$FILE\n\nOnly run software from sources you trust." || exit 0
+    --text="Run this Windows installer with Wine?\n\n$FILE\n\nOnly run software from sources you trust." || exit 0
 fi
 case "${FILE,,}" in
   *.msi) exec wine msiexec /i "$FILE" ;;
