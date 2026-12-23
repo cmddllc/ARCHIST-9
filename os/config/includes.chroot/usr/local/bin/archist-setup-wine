@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ "$(dpkg --print-architecture)" != "amd64" ]; then
+  echo "ARCHIST Windows compatibility currently requires an amd64 installation." >&2
+  exit 1
+fi
+if [ "$(id -u)" -eq 0 ]; then
+  SUDO=()
+else
+  command -v sudo >/dev/null 2>&1 || { echo "sudo is required." >&2; exit 1; }
+  SUDO=(sudo)
+fi
+
+echo "Enabling 32-bit package support for Windows applications…"
+"${SUDO[@]}" dpkg --add-architecture i386
+"${SUDO[@]}" apt-get update
+echo "Installing Wine 64-bit and 32-bit runtimes…"
+"${SUDO[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  wine wine64 wine32:i386 fonts-wine
+if ! command -v wine >/dev/null 2>&1; then
+  echo "Wine installation finished, but the wine launcher is not on PATH." >&2
+  exit 1
+fi
+wineboot -u
+echo
+echo "Wine is ready. Open an .exe file from ARCHIST Files or run:"
+echo "  archist-install-exe /path/to/setup.exe"
+echo "Compatibility varies by application; drivers, anti-cheat, DRM and some .NET apps may not work."
