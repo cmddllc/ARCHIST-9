@@ -461,7 +461,7 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
         self.assertIn("archist-setup-wine", script)
         self.assertIn("Only run software from sources you trust", script)
-        self.assertIn('exec wine "$FILE"', script)
+        self.assertIn('*.msi) exec wine msiexec /i "$FILE"', script)\n        self.assertIn('*) exec wine "$FILE"', script)
 
     def test_android_setup_installs_waydroid_from_trixie_backports(self):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-android").read_text(encoding="utf-8")
@@ -469,6 +469,8 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
         self.assertIn("apt-get install -y -t trixie-backports waydroid", script)
         self.assertIn("WAYLAND_DISPLAY", script)
         self.assertIn("binder_linux", script)
+        hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
+        self.assertIn("chmod 0755", hook)
 
     def test_apk_and_exe_file_associations_exist(self):
         exe = (ROOT / "os/config/includes.chroot/usr/share/applications/archist-exe-install.desktop").read_text(encoding="utf-8")
