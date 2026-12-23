@@ -499,3 +499,47 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
         guide = (ROOT / "os/README.md").read_text(encoding="utf-8")
         self.assertIn("Darling is not bundled", guide)
         self.assertIn("iPhone/iPad apps", guide)
+
+
+
+def load_scan_command():
+    tree = ast.parse(SECURITY_SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "build_scan_command")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {"Path": Path}
+    exec(compile(ast.fix_missing_locations(module), str(SECURITY_SOURCE), "exec"), namespace)
+    return namespace["build_scan_command"]
+
+
+class MalwareScanCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.build = load_scan_command()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_builds_shell_free_recursive_scan_for_folder(self):
+        command = self.build(self.root, "/usr/bin/clamscan")
+        self.assertEqual(command, ["/usr/bin/clamscan", "--infected",
+                                   "--recursive", "--cross-fs=no", str(self.root)])
+
+    def test_accepts_a_single_regular_file(self):
+        item = self.root / "sample.txt"
+        item.write_text("ARCHIST")
+        self.assertEqual(self.build(item)[-1], str(item))
+
+    def test_rejects_missing_target(self):
+        with self.assertRaises(FileNotFoundError):
+            self.build(self.root / "missing")
+
+    def test_rejects_non_absolute_scanner_path(self):
+        with self.assertRaises(ValueError):
+            self.build(self.root, "clamscan")
+
+    def test_scan_does_not_request_delete_or_quarantine(self):
+        command = self.build(self.root)
+        self.assertNotIn("--remove", command)
+        self.assertNotIn("--move", command)

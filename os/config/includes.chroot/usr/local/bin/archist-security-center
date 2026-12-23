@@ -21,6 +21,16 @@ def run(args, timeout=60):
         return str(exc)
 
 
+def build_scan_command(target, scanner="/usr/bin/clamscan"):
+    """Build a shell-free, read-only ClamAV scan command for an existing path."""
+    target = Path(target).expanduser().resolve(strict=True)
+    if not (target.is_file() or target.is_dir()):
+        raise ValueError("Choose a regular file or directory to scan.")
+    if not scanner or not Path(scanner).is_absolute():
+        raise ValueError("ClamAV scanner path must be absolute.")
+    return [scanner, "--infected", "--recursive", "--cross-fs=no", str(target)]
+
+
 def restore_archive(source, home):
     """Restore regular files/directories from an ARCHIST home archive safely."""
     home = Path(home).expanduser().resolve(strict=True)
@@ -84,11 +94,39 @@ class SecurityCenter:
         self.output.configure(state="disabled")
         bar = tk.Frame(root, bg=BG)
         bar.pack(fill="x", padx=20, pady=16)
-        actions = (("Enable Firewall", self.firewall), ("Back Up Home", self.backup),
+        actions = (("Scan for Malware", self.scan), ("Enable Firewall", self.firewall), ("Back Up Home", self.backup),
                    ("Restore Backup", self.restore), ("Recovery Guidance", self.recovery))
         for label, action in actions:
             tk.Button(bar, text=label, command=action, bg="#263449", fg="white",
                       relief="flat", padx=10, pady=9).pack(side="left", padx=4)
+
+    def scan(self):
+        scanner = shutil.which("clamscan")
+        terminal = shutil.which("konsole")
+        if not scanner:
+            messagebox.showerror("ClamAV unavailable",
+                "The ClamAV scanner is not installed. Install the clamav package, "
+                "then retry. ARCHIST does not claim real-time antivirus protection.",
+                parent=self.root)
+            return
+        if not terminal:
+            messagebox.showerror("Terminal unavailable",
+                "Konsole is required to display scan progress.", parent=self.root)
+            return
+        target = filedialog.askdirectory(parent=self.root,
+            title="Choose a folder to scan for malware")
+        if not target:
+            return
+        try:
+            command = build_scan_command(target, scanner)
+            if not messagebox.askyesno("Confirm malware scan",
+                    "Scan this folder and its contents? Files will only be inspected; "
+                    "ClamAV will not delete or quarantine anything.\n\n" + target,
+                    parent=self.root):
+                return
+            subprocess.Popen([terminal, "-e", *command], start_new_session=True)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not start scan", str(exc), parent=self.root)
 
     def firewall(self):
         if not shutil.which("pkexec"):
