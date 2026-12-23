@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+  echo "Usage: archist-install-exe /path/to/program.exe" >&2
+  exit 2
+fi
+FILE="$(realpath -- "$1")"
+if ! command -v wine >/dev/null 2>&1; then
+  if command -v zenity >/dev/null 2>&1 && zenity --question --title="ARCHIST Windows Support" --text="Wine is not installed yet. Set up Windows application support now?"; then
+    exec /usr/local/bin/archist-setup-wine
+  fi
+  echo "Wine is not installed. Run archist-setup-wine first." >&2
+  exit 1
+fi
+if command -v zenity >/dev/null 2>&1; then
+  zenity --question --title="Run Windows application" \
+    --text="Run this Windows executable with Wine?\n\n$FILE\n\nOnly run software from sources you trust." || exit 0
+fi
+exec wine "$FILE"
