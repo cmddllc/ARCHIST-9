@@ -61,6 +61,8 @@ usbutils
 alsa-utils
 rfkill
 smartmontools
+clamav
+clamav-freshclam
 lm-sensors
 lshw
 btrfs-progs
