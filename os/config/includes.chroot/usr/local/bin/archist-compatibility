@@ -10,7 +10,7 @@ case "${1:-status}" in
   echo "=== ARCHIST Compatibility Status ==="
   printf "Foreign architectures: "
   dpkg --print-foreign-architectures | paste -sd ',' - || true
-  for p in wine64 wine32:i386 dosbox steam-installer waydroid; do
+  for p in wine wine64 wine32:i386 dosbox steam-installer waydroid; do
     if has_package "$p"; then echo "$p: installed"; else echo "$p: not installed"; fi
   done
   echo "Linux apps: use Discover / APT / Flatpak."
