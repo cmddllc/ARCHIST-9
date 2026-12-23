@@ -543,3 +543,24 @@ class MalwareScanCommandTests(unittest.TestCase):
         command = self.build(self.root)
         self.assertNotIn("--remove", command)
         self.assertNotIn("--move", command)
+
+
+
+class WorkflowValidationTests(unittest.TestCase):
+    def test_iso_workflow_checks_clamav_without_broken_grep_pipeline(self):
+        workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
+        packages = (ROOT / "os/config/package-lists/archist.list.chroot").read_text(encoding="utf-8")
+        self.assertIn("clamav\nclamav-freshclam", packages)
+        self.assertIn("assert_installed_package clamav", workflow)
+        self.assertIn("assert_installed_package clamav-freshclam", workflow)
+        self.assertIn("var/lib/dpkg/status > /tmp/archist-dpkg-status", workflow)
+        self.assertNotIn("grep -A5 '^Package: clamav", workflow)
+
+    def test_iso_workflow_validates_all_archist_desktop_entrypoints(self):
+        workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
+        for component in ("archist-start-menu", "archist-hub", "archist-files",
+                          "archist-app-store", "archist-installer",
+                          "archist-security-center", "archist-driver-center",
+                          "archist-update-center", "archist-install-exe",
+                          "archist-install-apk", "archist-compatibility"):
+            self.assertIn(component, workflow)

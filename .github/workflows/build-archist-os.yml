@@ -104,7 +104,20 @@ jobs:
             unsquashfs -cat /tmp/archist-filesystem.squashfs "usr/local/bin/$component" >/dev/null
           done
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'Name=ARCHIST OS'
-          unsquashfs -cat /tmp/archist-filesystem.squashfs var/lib/dpkg/status | grep -A5 '^Package: clamav "ARCHIST identity and required desktop components are present in the ISO."
+          unsquashfs -cat /tmp/archist-filesystem.squashfs var/lib/dpkg/status > /tmp/archist-dpkg-status
+          assert_installed_package() {
+            awk -v package="$1" '
+              $1 == "Package:" { matching = ($2 == package) }
+              matching && $1 == "Status:" {
+                if ($0 == "Status: install ok installed") installed = 1
+                exit
+              }
+              END { exit !installed }
+            ' /tmp/archist-dpkg-status
+          }
+          assert_installed_package clamav
+          assert_installed_package clamav-freshclam
+          echo "ARCHIST identity, desktop components and ClamAV packages are present in the ISO."
       - name: BIOS and UEFI QEMU boot smoke tests
         run: |
           sudo apt-get install -y qemu-system-x86 ovmf
