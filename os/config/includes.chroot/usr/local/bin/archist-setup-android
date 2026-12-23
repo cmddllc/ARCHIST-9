@@ -1,23 +1,52 @@
 #!/bin/bash
 set -euo pipefail
-echo "=== ARCHIST Android / Waydroid setup ==="
-if [ ! -d /dev/binderfs ] && [ ! -e /dev/binder ] && command -v modprobe >/dev/null 2>&1; then
-  sudo modprobe binder_linux devices="binder,hwbinder,vndbinder" 2>/dev/null || true
-fi
-if [ ! -d /dev/binderfs ] && grep -qw binder /proc/filesystems; then
-  sudo mkdir -p /dev/binderfs
-  sudo mount -t binder binder /dev/binderfs 2>/dev/null || true
-fi
-if [ ! -d /dev/binderfs ] && [ ! -e /dev/binder ]; then
-  echo "Binder support was not detected in the running kernel."
-  echo "Waydroid needs binder/binderfs support; this ISO does not bundle a custom kernel."
+
+if [ "$(dpkg --print-architecture)" != "amd64" ]; then
+  echo "ARCHIST Android compatibility currently targets amd64 PCs." >&2
   exit 1
 fi
-if ! command -v waydroid >/dev/null 2>&1; then
-  echo "Waydroid is not bundled in this ARCHIST ISO."
-  echo "Install it using the official Waydroid instructions for your Debian release, then run this helper again."
-  echo "Official guide: https://docs.waydro.id/"
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  echo "Waydroid needs a Wayland desktop session. Log out and choose the Plasma (Wayland) session, then retry." >&2
+  exit 1
+fi
+if [ "$(id -u)" -eq 0 ]; then SUDO=(); else
+  command -v sudo >/dev/null 2>&1 || { echo "sudo is required." >&2; exit 1; }
+  SUDO=(sudo)
+fi
+
+# Debian 13 provides Waydroid through its official trixie-backports archive.
+BACKPORTS=/etc/apt/sources.list.d/archist-backports.sources
+if [ ! -e "$BACKPORTS" ]; then
+  "${SUDO[@]}" tee "$BACKPORTS" >/dev/null <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie-backports
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+fi
+"${SUDO[@]}" apt-get update
+"${SUDO[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y -t trixie-backports waydroid
+
+# Waydroid requires Android Binder IPC support from the host kernel.
+if command -v modprobe >/dev/null 2>&1; then
+  "${SUDO[@]}" modprobe binder_linux devices="binder,hwbinder,vndbinder" 2>/dev/null || true
+fi
+if [ ! -d /dev/binderfs ] && [ ! -e /dev/binder ]; then
+  echo "Waydroid was installed, but Binder/binderfs is unavailable in this kernel."
+  echo "A kernel with CONFIG_ANDROID_BINDER_IPC and binderfs support is required."
   exit 2
 fi
-sudo waydroid init
-echo "Waydroid initialized. Start the container and user session using the official Waydroid instructions."
+
+if [ ! -d /var/lib/waydroid/images ]; then
+  "${SUDO[@]}" waydroid init
+fi
+"${SUDO[@]}" systemctl enable --now waydroid-container
+echo
+echo "Waydroid is installed and initialized."
+echo "Start the Android session as your desktop user with:"
+echo "  waydroid session start"
+echo "Then open Android with:"
+echo "  waydroid show-full-ui"
+echo "APK files can be installed with: archist-install-apk /path/to/app.apk"
+echo "Some APKs (especially ARM-only apps) may not run on amd64. Google Play services are not included."
