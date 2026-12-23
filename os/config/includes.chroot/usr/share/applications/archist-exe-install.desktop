@@ -6,4 +6,4 @@ Exec=/usr/local/bin/archist-install-exe %f
 Icon=wine
 Terminal=false
 Categories=System;Emulator;
-MimeType=application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;
+MimeType=application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;application/x-msi;
