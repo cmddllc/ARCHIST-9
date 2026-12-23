@@ -447,3 +447,38 @@ class ArchistLivePersistenceTests(unittest.TestCase):
         self.assertIn('persistence', guide)
         self.assertIn('persistence.conf', guide)
         self.assertIn('/ union', guide)
+
+
+class ArchistCompatibilityInstallerTests(unittest.TestCase):
+    def test_wine_setup_enables_i386_and_installs_both_runtimes(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-wine").read_text(encoding="utf-8")
+        self.assertIn("dpkg --add-architecture i386", script)
+        self.assertIn("wine32:i386", script)
+        self.assertIn("wine64", script)
+        self.assertIn("wineboot -u", script)
+
+    def test_exe_launcher_checks_wine_and_warns_about_untrusted_files(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
+        self.assertIn("archist-setup-wine", script)
+        self.assertIn("Only run software from sources you trust", script)
+        self.assertIn('exec wine "$FILE"', script)
+
+    def test_android_setup_installs_waydroid_from_trixie_backports(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-android").read_text(encoding="utf-8")
+        self.assertIn("trixie-backports", script)
+        self.assertIn("apt-get install -y -t trixie-backports waydroid", script)
+        self.assertIn("WAYLAND_DISPLAY", script)
+        self.assertIn("binder_linux", script)
+
+    def test_apk_and_exe_file_associations_exist(self):
+        exe = (ROOT / "os/config/includes.chroot/usr/share/applications/archist-exe-install.desktop").read_text(encoding="utf-8")
+        apk = (ROOT / "os/config/includes.chroot/usr/share/applications/archist-apk-install.desktop").read_text(encoding="utf-8")
+        self.assertIn("application/x-ms-dos-executable", exe)
+        self.assertIn("archist-install-exe %f", exe)
+        self.assertIn("application/vnd.android.package-archive", apk)
+        self.assertIn("archist-install-apk %f", apk)
+
+    def test_apple_apps_are_not_claimed_as_supported(self):
+        guide = (ROOT / "os/README.md").read_text(encoding="utf-8")
+        self.assertIn("Darling is not bundled", guide)
+        self.assertIn("iPhone/iPad apps", guide)
