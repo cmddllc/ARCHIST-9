@@ -1,7 +1,9 @@
 # ARCHIST OS alpha — KDE Plasma desktop and daily essentials
 task-kde-desktop
 kde-standard
-plasma-workspace-wayland
+# Debian Trixie ships the Wayland session within the Plasma workspace packages.
+plasma-workspace
+kwin-wayland
 sddm
 breeze-gtk-theme
 fonts-noto-core
