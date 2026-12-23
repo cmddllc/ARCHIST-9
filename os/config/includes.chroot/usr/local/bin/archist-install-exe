@@ -31,6 +31,22 @@ if ! command -v wine >/dev/null 2>&1; then
   exit 1
 fi
 
+# The base ISO includes Wine64, while 32-bit Windows applications also need
+# the optional i386 runtime configured by archist-setup-wine.
+if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok installed'; then
+  if command -v zenity >/dev/null 2>&1; then
+    if zenity --question --title="ARCHIST 32-bit Windows support" \
+      --text="The 32-bit Wine runtime is not configured. Many older Windows programs need it. Set it up now?"; then
+      setup_wine
+    fi
+  else
+    printf '%s\\n' "Note: wine32:i386 is not installed; some 32-bit Windows applications may fail."
+  fi
+  if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok installed'; then
+    echo "Continuing with the installed Wine runtime. If this app needs 32-bit support, run archist-setup-wine and retry."
+  fi
+fi
+
 if command -v zenity >/dev/null 2>&1; then
   zenity --question --title="Run Windows application" \
     --text="Run this Windows executable with Wine?\n\n$FILE\n\nOnly run software from sources you trust." || exit 0
