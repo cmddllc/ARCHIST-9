@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Android Application (Waydroid)
+Comment=Install an APK into the ARCHIST Android container
+Exec=konsole -e /usr/local/bin/archist-install-apk %f
+Icon=phone
+Terminal=false
+Categories=System;Emulator;
+MimeType=application/vnd.android.package-archive;
