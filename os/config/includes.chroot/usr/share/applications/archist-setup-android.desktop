@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Set Up Android App Support
+Comment=Install and initialize Waydroid for APK applications
+Exec=konsole -e /usr/local/bin/archist-setup-android
+Icon=phone
+Terminal=false
+Categories=System;Emulator;
