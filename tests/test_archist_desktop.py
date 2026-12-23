@@ -479,6 +479,10 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
         self.assertIn("archist-install-exe %f", exe)
         self.assertIn("application/vnd.android.package-archive", apk)
         self.assertIn("archist-install-apk %f", apk)
+        wine_setup = (ROOT / "os/config/includes.chroot/usr/share/applications/archist-setup-wine.desktop").read_text(encoding="utf-8")
+        android_setup = (ROOT / "os/config/includes.chroot/usr/share/applications/archist-setup-android.desktop").read_text(encoding="utf-8")
+        self.assertIn("archist-setup-wine", wine_setup)
+        self.assertIn("archist-setup-android", android_setup)
 
     def test_apple_apps_are_not_claimed_as_supported(self):
         guide = (ROOT / "os/README.md").read_text(encoding="utf-8")
