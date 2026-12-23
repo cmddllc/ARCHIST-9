@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Windows Application (Wine)
+Comment=Run a Windows EXE installer with Wine
+Exec=/usr/local/bin/archist-install-exe %f
+Icon=wine
+Terminal=false
+Categories=System;Emulator;
+MimeType=application/x-ms-dos-executable;application/vnd.microsoft.portable-executable;
