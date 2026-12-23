@@ -49,7 +49,7 @@ if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok 
       setup_wine
     fi
   else
-    printf '%s\\n' "Note: wine32:i386 is not installed; some 32-bit Windows applications may fail."
+    printf '%s\n' "Note: wine32:i386 is not installed; some 32-bit Windows applications may fail."
   fi
   if ! dpkg-query -W -f='${Status}' wine32:i386 2>/dev/null | grep -q 'install ok installed'; then
     echo "Continuing with the installed Wine runtime. If this app needs 32-bit support, run archist-setup-wine and retry."
