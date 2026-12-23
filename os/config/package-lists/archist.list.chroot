@@ -1,6 +1,7 @@
 # ARCHIST OS alpha — KDE Plasma desktop and daily essentials
 task-kde-desktop
 kde-standard
+plasma-workspace-wayland
 sddm
 breeze-gtk-theme
 fonts-noto-core
@@ -47,6 +48,7 @@ plasma-systemmonitor
 partitionmanager
 kcalc
 wine64
+fonts-wine
 dosbox
 fwupd
 firmware-linux-free
