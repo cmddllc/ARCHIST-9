@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Android Application (ARCHIST)
+Comment=Install an APK in the Waydroid Android environment
+Exec=/usr/local/bin/archist-install-apk %f
+Icon=waydroid
+Terminal=false
+Categories=System;Utility;
+MimeType=application/vnd.android.package-archive;
+NoDisplay=true
