@@ -49,6 +49,7 @@ plasma-discover-backend-flatpak
 plasma-systemmonitor
 partitionmanager
 kcalc
+wine
 wine64
 fonts-wine
 dosbox
