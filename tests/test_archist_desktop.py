@@ -461,7 +461,8 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
         self.assertIn("archist-setup-wine", script)
         self.assertIn("Only run software from sources you trust", script)
-        self.assertIn('*.msi) exec wine msiexec /i "$FILE"', script)\n        self.assertIn('*) exec wine "$FILE"', script)
+        self.assertIn('*.msi) exec wine msiexec /i "$FILE"', script)
+        self.assertIn('*) exec wine "$FILE"', script)
 
     def test_android_setup_installs_waydroid_from_trixie_backports(self):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-android").read_text(encoding="utf-8")
