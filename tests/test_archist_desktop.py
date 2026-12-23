@@ -460,9 +460,19 @@ class ArchistCompatibilityInstallerTests(unittest.TestCase):
     def test_exe_launcher_checks_wine_and_warns_about_untrusted_files(self):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
         self.assertIn("archist-setup-wine", script)
+        self.assertIn("konsole -e /usr/local/bin/archist-setup-wine", script)
+        self.assertIn("Wine setup did not complete successfully", script)
         self.assertIn("Only run software from sources you trust", script)
         self.assertIn('*.msi) exec wine msiexec /i "$FILE"', script)
         self.assertIn('*) exec wine "$FILE"', script)
+
+    def test_wine_launcher_is_preinstalled_and_32_bit_setup_is_available(self):
+        packages = (ROOT / "os/config/package-lists/archist.list.chroot").read_text(encoding="utf-8")
+        setup = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-wine").read_text(encoding="utf-8")
+        self.assertRegex(packages, r"(?m)^wine$")
+        self.assertIn("wine64", packages)
+        self.assertIn("dpkg --add-architecture i386", setup)
+        self.assertIn("wine32:i386", setup)
 
     def test_android_setup_installs_waydroid_from_trixie_backports(self):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-android").read_text(encoding="utf-8")
