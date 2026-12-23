@@ -449,6 +449,20 @@ class ArchistLivePersistenceTests(unittest.TestCase):
         self.assertIn('/ union', guide)
 
 
+class WineRuntimeOnboardingTests(unittest.TestCase):
+    def test_exe_launcher_detects_missing_32_bit_runtime_and_offers_setup(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-exe").read_text(encoding="utf-8")
+        self.assertIn("dpkg-query -W -f='${Status}' wine32:i386", script)
+        self.assertIn("32-bit Wine runtime is not configured", script)
+        self.assertIn("setup_wine", script)
+        self.assertIn("Continuing with the installed Wine runtime", script)
+
+    def test_wine_setup_installs_i386_runtime_after_enabling_multiarch(self):
+        script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-wine").read_text(encoding="utf-8")
+        self.assertLess(script.index("dpkg --add-architecture i386"), script.index("apt-get update"))
+        self.assertIn("wine32:i386", script)
+
+
 class ArchistCompatibilityInstallerTests(unittest.TestCase):
     def test_wine_setup_enables_i386_and_installs_both_runtimes(self):
         script = (ROOT / "os/config/includes.chroot/usr/local/bin/archist-setup-wine").read_text(encoding="utf-8")
