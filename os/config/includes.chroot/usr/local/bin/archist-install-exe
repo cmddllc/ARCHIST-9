@@ -17,4 +17,4 @@ if command -v zenity >/dev/null 2>&1; then
   zenity --question --title="Run Windows application" \
     --text="Run this Windows executable with Wine?\n\n$FILE\n\nOnly run software from sources you trust." || exit 0
 fi
-exec wine "$FILE"
+case "${FILE,,}" in\n  *.msi) exec wine msiexec /i "$FILE" ;;\n  *) exec wine "$FILE" ;;\nesac
