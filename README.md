@@ -13,6 +13,7 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 - Optional Steam/Proton setup helper and Android/Waydroid readiness/install helper.
 - BIOS/UEFI ISO build, boot-catalog validation, in-ISO ARCHIST identity/component checks and QEMU process smoke tests in GitHub Actions.
 - Read-only hardware diagnostics report for troubleshooting CPU, memory, storage, graphics, USB, network and audio.
+- ClamAV on-demand malware scanning from ARCHIST Security Center; this is not real-time antivirus and does not automatically delete or quarantine files.
 
 ## Build and download
 
