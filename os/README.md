@@ -31,9 +31,10 @@ The desktop shell is built on KDE Plasma. ARCHIST Start and ARCHIST Hub are cust
 - ARCHIST Store is a custom searchable catalogue with category filtering, a selected-app details pane showing category and package identifiers, APT/per-user Flatpak installed-state refresh, explicit install and uninstall actions, and per-user Flathub setup when needed. It is an alpha curated catalogue, not a complete Discover replacement.
 - ARCHIST Files provides multi-tab browsing with independent folder locations and back/forward histories per tab, keyboard shortcuts (new/close/switch tabs and address focus), hidden-file visibility, live filename filtering, address-bar navigation, create-folder, copy, move, rename, text/image/folder preview for small supported files, open and Trash operations. Deletion uses the desktop Trash service; it does not permanently erase files from this interface. Copy/move operations reject same-folder no-ops and prevent copying or moving a folder into itself or a descendant, avoiding recursive operations. Keyboard shortcuts: Ctrl+T new tab, Ctrl+W close tab, Ctrl+Tab/Ctrl+Shift+Tab switch tabs, Ctrl+L focus the location bar, Ctrl+N new folder, F2 rename, Delete move to Trash, F5 refresh, and Alt+Left/Alt+Right navigate history. Right-click a selected item for Open, Preview, Copy, Move, Rename and Trash actions.
 - KDE Discover remains available as an alternative software center.
-- Wine64 and wine32:i386 runtime foundations, DOSBox, Windows EXE/MSI associations and helpers for Steam/Proton and Waydroid/APK setup.
-- Steam/Proton and Waydroid are optional and depend on repositories, kernel support, graphics drivers and hardware.
-- Darling/macOS application compatibility is not included; iOS applications are not generally supported on ordinary PCs.
+- Wine64 and Windows font support are included. Run `archist-setup-wine` once to enable i386 multiarch and install the Wine 32-bit runtime; `.exe` files are associated with the ARCHIST Wine installer. Windows app compatibility varies and is not universal.
+- Android APK files are associated with the Waydroid installer. Run `archist-setup-android` from a Plasma Wayland session to install Waydroid from Debian 13 backports and initialize it. This requires Binder/binderfs kernel support; ARM-only APKs may not work on amd64 and Google Play services are not included.
+- Steam/Proton remains optional and depends on repositories, graphics drivers and hardware.
+- macOS apps are not currently installable in this ARCHIST alpha because Darling is not bundled. Darling support is a separate future integration; iPhone/iPad apps are not generally supported on ordinary PCs.
 
 ## ARCHIST system tools
 
