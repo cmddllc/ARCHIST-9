@@ -7,8 +7,8 @@ panel.alignment = "left"
 panel.floating = false
 
 // ARCHIST-branded Start button at the far left.
-// Use the absolute SVG path: Kickoff supports custom image paths and this
-// avoids icon-theme lookup/cache differences in the live session.
+// Resolve the ARCHIST mark through the hicolor icon theme. The image is
+// registered by the desktop image hook before the live session starts.
 var start = panel.addWidget("org.kde.plasma.kickoff")
 start.currentConfigGroup = ["General"]
 start.writeConfig("icon", "archist-logo")

@@ -606,3 +606,41 @@ class WindowsAndroidInstallerIntegrationTests(unittest.TestCase):
         self.assertIn("application/vnd.android.package-archive", apk)
         self.assertIn("%f", exe)
         self.assertIn("%f", apk)
+
+
+class ArchistDesktopShellIntegrationTests(unittest.TestCase):
+    """Guard the shipped Plasma panel and ARCHIST launchers as one integration."""
+
+    def setUp(self):
+        self.layout = (ROOT / "os/config/includes.chroot/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js").read_text(encoding="utf-8")
+        self.apps = ROOT / "os/config/includes.chroot/usr/share/applications"
+
+    def test_panel_is_bottom_aligned_and_has_archist_start_branding(self):
+        self.assertIn('panel.location = "bottom"', self.layout)
+        self.assertIn('panel.height = 48', self.layout)
+        self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', self.layout)
+        self.assertIn('start.writeConfig("icon", "archist-logo")', self.layout)
+        self.assertIn('start.writeConfig("label", "ARCHIST")', self.layout)
+
+    def test_archist_start_and_hub_are_pinned_before_standard_apps(self):
+        launchers = next(line for line in self.layout.splitlines() if 'writeConfig("launchers"' in line)
+        self.assertLess(launchers.index("archist-start-menu.desktop"), launchers.index("archist-hub.desktop"))
+        self.assertLess(launchers.index("archist-hub.desktop"), launchers.index("archist-app-store.desktop"))
+        for desktop, command in (("archist-start-menu.desktop", "/usr/local/bin/archist-start-menu"),
+                                 ("archist-hub.desktop", "Exec=archist-hub")):
+            content = (self.apps / desktop).read_text(encoding="utf-8")
+            self.assertIn(command, content)
+            self.assertIn("Type=Application", content)
+
+    def test_panel_keeps_native_tray_clock_and_show_desktop_controls(self):
+        for widget in ("org.kde.plasma.icontasks", "org.kde.plasma.panelspacer",
+                       "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock",
+                       "org.kde.plasma.showdesktop"):
+            self.assertIn(f'panel.addWidget("{widget}")', self.layout)
+        self.assertIn('clock.writeConfig("showDate", "true")', self.layout)
+
+    def test_default_plasma_layout_is_shipped_at_the_shell_layout_path(self):
+        layout_path = ROOT / "os/config/includes.chroot/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js"
+        self.assertTrue(layout_path.is_file())
+        hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
+        self.assertNotIn("rm -rf /etc/skel/.config", hook)
