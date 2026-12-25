@@ -94,9 +94,15 @@ class DriverCenter:
 
     def scan(self):
         commands = [
+            # Network and wireless readiness (read-only status; no network changes).
+            ["nmcli", "general", "status"], ["nmcli", "device", "status"],
+            ["iw", "dev"], ["rfkill", "list", "all"],
+            # Bluetooth, audio capture/playback and desktop sound server.
+            ["bluetoothctl", "show"], ["wpctl", "status"],
+            ["pactl", "info"], ["aplay", "-l"], ["arecord", "-l"],
+            # Graphics, peripherals, firmware, input and storage.
             ["lspci", "-nnk"], ["lsusb"], ["lpstat", "-t"],
-            ["rfkill", "list"], ["bluetoothctl", "show"],
-            ["pactl", "info"], ["aplay", "-l"], ["libinput", "list-devices"],
+            ["libinput", "list-devices"], ["fwupdmgr", "get-devices"],
             ["uname", "-a"], ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"],
         ]
         self.start("Scanning hardware", commands)

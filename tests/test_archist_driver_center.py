@@ -64,6 +64,28 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIn('self.firmware_button.configure(state="normal")', source)
 
 
+    def test_scan_covers_network_wireless_bluetooth_and_audio_readiness(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        for command in (
+            '["nmcli", "general", "status"]',
+            '["nmcli", "device", "status"]',
+            '["iw", "dev"]',
+            '["rfkill", "list", "all"]',
+            '["bluetoothctl", "show"]',
+            '["wpctl", "status"]',
+            '["pactl", "info"]',
+            '["aplay", "-l"]',
+            '["arecord", "-l"]',
+        ):
+            with self.subTest(command=command):
+                self.assertIn(command, source)
+
+    def test_scan_includes_firmware_inventory_without_flashing(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('["fwupdmgr", "get-devices"]', source)
+        self.assertIn('["fwupdmgr", "get-updates"]', source)
+        self.assertNotIn('["fwupdmgr", "update"]', source)
+
     def test_diagnostic_messages_use_real_newlines(self):
         tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
         escaped_newlines = [
