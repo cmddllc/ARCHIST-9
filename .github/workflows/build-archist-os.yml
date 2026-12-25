@@ -122,6 +122,9 @@ jobs:
           }
           assert_installed_package clamav
           assert_installed_package clamav-freshclam
+          assert_installed_package vulkan-tools
+          assert_installed_package mesa-utils
+          assert_installed_package mesa-vulkan-drivers
           echo "ARCHIST identity, desktop components and ClamAV packages are present in the ISO."
 
       - name: BIOS and UEFI QEMU boot smoke tests

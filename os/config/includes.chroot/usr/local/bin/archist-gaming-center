@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """ARCHIST Gaming Center — Steam setup, launch and graphics readiness."""
+import os
 import queue
 import shutil
 import subprocess
@@ -111,7 +112,7 @@ class GamingCenter:
             "This will enable Debian contrib/non-free repositories, enable the i386 architecture, refresh APT and install Steam.\n\nContinue?",
             parent=self.root):
             return
-        if not shutil.os.path.isfile(helper):
+        if not os.path.isfile(helper):
             messagebox.showerror("Steam setup unavailable", "The ARCHIST Steam setup helper is missing.", parent=self.root)
             return
         try:
