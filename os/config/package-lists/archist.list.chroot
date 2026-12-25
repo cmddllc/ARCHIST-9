@@ -102,3 +102,4 @@ firmware-mediatek
 firmware-amd-graphics
 firmware-misc-nonfree
 firmware-sof-signed
+\n# Open-source Vulkan/OpenGL diagnostics and Mesa drivers for gaming readiness\nvulkan-tools\nmesa-utils\nmesa-vulkan-drivers\n

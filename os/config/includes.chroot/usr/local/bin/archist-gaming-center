@@ -1,0 +1,158 @@
+#!/usr/bin/python3
+"""ARCHIST Gaming Center — Steam setup, launch and graphics readiness."""
+import queue
+import shutil
+import subprocess
+import threading
+import tkinter as tk
+from tkinter import messagebox
+
+BG, PANEL, FG, MUTED, BLUE = "#101827", "#1d293b", "#f8fafc", "#a8b4c5", "#2878e8"
+STEAM_ID = "com.valvesoftware.Steam"
+
+
+def detect_steam(which, runner):
+    """Return installed Steam channels without changing the system."""
+    found = []
+    if which("steam"):
+        found.append("Native Steam command is available.")
+    if which("flatpak"):
+        try:
+            result = runner(["flatpak", "list", "--user", "--app", "--columns=application"],
+                            text=True, capture_output=True, timeout=30)
+            if result.returncode == 0 and STEAM_ID in result.stdout.split():
+                found.append("Steam Flatpak is installed for this user.")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return found
+
+
+def gpu_summary(runner):
+    """Read GPU names and kernel driver lines from lspci output."""
+    try:
+        result = runner(["lspci", "-nnk"], text=True, capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return "GPU inventory unavailable (lspci could not run)."
+    if result.returncode:
+        return "GPU inventory unavailable (lspci returned an error)."
+    lines = result.stdout.splitlines()
+    devices = []
+    include_next = False
+    for line in lines:
+        if any(token in line.casefold() for token in ("vga compatible controller", "3d controller", "display controller")):
+            devices.append(line.strip())
+            include_next = True
+        elif include_next and line.lstrip().startswith("Kernel driver in use:"):
+            devices.append("  " + line.strip())
+            include_next = False
+        elif line and not line[0].isspace():
+            include_next = False
+    return "\n".join(devices) if devices else "No display controller was reported by lspci."
+
+
+class GamingCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Gaming Center")
+        root.geometry("820x590")
+        root.minsize(650, 460)
+        root.configure(bg=BG)
+        self.events = queue.Queue()
+        tk.Label(root, text="ARCHIST GAMING CENTER", bg=BG, fg=FG,
+                 font=("Noto Sans", 21, "bold")).pack(anchor="w", padx=24, pady=(22, 4))
+        tk.Label(root, text="Steam, Proton and graphics readiness", bg=BG, fg=MUTED,
+                 font=("Noto Sans", 10)).pack(anchor="w", padx=24)
+        self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
+                              font=("DejaVu Sans Mono", 10), padx=14, pady=12)
+        self.output.pack(fill="both", expand=True, padx=24, pady=18)
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(fill="x", padx=24, pady=(0, 20))
+        tk.Button(bar, text="Check Gaming Readiness", command=self.refresh,
+                  bg="#34445c", fg="white", relief="flat", padx=12, pady=9).pack(side="left", padx=4)
+        tk.Button(bar, text="Install Steam", command=self.install,
+                  bg=BLUE, fg="white", relief="flat", padx=12, pady=9).pack(side="left", padx=4)
+        tk.Button(bar, text="Launch Steam", command=self.launch,
+                  bg="#087f75", fg="white", relief="flat", padx=12, pady=9).pack(side="left", padx=4)
+        tk.Button(bar, text="Enable Proton Guide", command=self.proton_guide,
+                  bg="#34445c", fg="white", relief="flat", padx=12, pady=9).pack(side="left", padx=4)
+        self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
+        self.status.pack(side="right")
+        root.after(100, self.poll)
+        self.refresh()
+
+    def refresh(self):
+        if getattr(self, "busy", False):
+            return
+        self.busy = True
+        self.status.configure(text="Checking…")
+        def worker():
+            steam = detect_steam(shutil.which, subprocess.run)
+            gpu = gpu_summary(subprocess.run)
+            lines = ["=== Steam ===", *(steam or ["Steam is not detected."]),
+                     "", "=== Graphics hardware ===", gpu,
+                     "", "=== Vulkan tools ===",
+                     ("vulkaninfo is available." if shutil.which("vulkaninfo")
+                      else "vulkaninfo is not installed; graphics support has not been verified."),
+                     "", "=== Compatibility notes ===",
+                     "Proton is downloaded and managed inside Steam; it is not a separate system-wide installer.",
+                     "GPU driver support, Vulkan capability, game anti-cheat and DRM determine compatibility.",
+                     "This check is informational and does not benchmark or certify hardware."]
+            self.events.put(("\n".join(lines), None))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def install(self):
+        helper = "/usr/local/bin/archist-setup-steam"
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Steam setup unavailable",
+                "PolicyKit (pkexec) is not available. Install Steam manually from ARCHIST Store or Debian repositories.",
+                parent=self.root)
+            return
+        if not messagebox.askyesno("Install Steam",
+            "This will enable Debian contrib/non-free repositories, enable the i386 architecture, refresh APT and install Steam.\n\nContinue?",
+            parent=self.root):
+            return
+        if not shutil.os.path.isfile(helper):
+            messagebox.showerror("Steam setup unavailable", "The ARCHIST Steam setup helper is missing.", parent=self.root)
+            return
+        try:
+            subprocess.Popen(["pkexec", helper], close_fds=True)
+            self.status.configure(text="Steam setup started — follow the authorization prompt.")
+        except OSError as exc:
+            messagebox.showerror("Steam setup failed", str(exc), parent=self.root)
+
+    def launch(self):
+        try:
+            if shutil.which("steam"):
+                subprocess.Popen(["steam"], close_fds=True)
+            elif shutil.which("flatpak"):
+                subprocess.Popen(["flatpak", "run", STEAM_ID], close_fds=True)
+            else:
+                messagebox.showinfo("Steam not installed", "Use Install Steam first, or install Steam from ARCHIST Store.", parent=self.root)
+        except OSError as exc:
+            messagebox.showerror("Could not launch Steam", str(exc), parent=self.root)
+
+    def proton_guide(self):
+        messagebox.showinfo("Enable Steam Play / Proton",
+            "1. Launch Steam and sign in.\n"
+            "2. Open Steam → Settings → Compatibility.\n"
+            "3. Enable Steam Play for supported titles.\n"
+            "4. Optionally enable it for all other titles, then choose a Proton version.\n"
+            "5. Restart Steam and install your game.\n\n"
+            "Not every Windows game works. Kernel anti-cheat, DRM and unsupported GPUs can prevent launch.",
+            parent=self.root)
+
+    def poll(self):
+        try:
+            while True:
+                content, _ = self.events.get_nowait()
+                self.output.delete("1.0", "end")
+                self.output.insert("end", content)
+                self.status.configure(text="Read-only check complete")
+                self.busy = False
+        except queue.Empty:
+            pass
+        self.root.after(100, self.poll)
+
+
+if __name__ == "__main__":
+    GamingCenter(tk.Tk()).root.mainloop()
