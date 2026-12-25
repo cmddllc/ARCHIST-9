@@ -20,6 +20,17 @@ def load_split_available_commands():
     return namespace["split_available_commands"]
 
 
+def load_launch_first_available():
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef)
+                  and node.name == "launch_first_available")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
+    return namespace["launch_first_available"]
+
+
 def load_write_private_report():
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
     helper = next(node for node in tree.body
@@ -58,6 +69,41 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIn("result.returncode", source)
         self.assertIn("diagnostic(s) need attention", source)
         self.assertIn("[SKIP] Optional tool not installed:", source)
+
+    def test_settings_launcher_uses_first_available_command_without_shell(self):
+        launch = load_launch_first_available()
+        calls = []
+        candidates = [["kcmshell6", "kcm_networkmanagement"], ["nm-connection-editor"]]
+        selected = launch(candidates, lambda name: "/usr/bin/" + name
+                          if name == "nm-connection-editor" else None,
+                          lambda command, **kwargs: calls.append((command, kwargs)))
+        self.assertEqual(selected, ["nm-connection-editor"])
+        self.assertEqual(calls, [(["nm-connection-editor"], {"close_fds": True})])
+
+    def test_settings_launcher_falls_back_when_first_command_fails(self):
+        launch = load_launch_first_available()
+        calls = []
+        def popen(command, **kwargs):
+            calls.append(command)
+            if command[0] == "kcmshell6":
+                raise OSError("module unavailable")
+        selected = launch([["kcmshell6", "kcm_bluetooth"], ["blueman-manager"]],
+                          lambda _name: "/usr/bin/tool", popen)
+        self.assertEqual(selected, ["blueman-manager"])
+        self.assertEqual(calls, [["kcmshell6", "kcm_bluetooth"], ["blueman-manager"]])
+
+    def test_settings_launcher_returns_none_when_no_tool_exists(self):
+        launch = load_launch_first_available()
+        self.assertIsNone(launch([["missing-tool"]], lambda _name: None,
+                                 lambda *_args, **_kwargs: self.fail("must not launch")))
+
+    def test_driver_center_exposes_wifi_bluetooth_audio_and_printer_shortcuts(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        for text in ("Wi-Fi Settings", "Bluetooth", "Audio", "Printers",
+                     "kcm_networkmanagement", "kcm_bluetooth", "kcm_pulseaudio",
+                     "blueman-manager", "pavucontrol", "system-config-printer"):
+            with self.subTest(text=text):
+                self.assertIn(text, source)
 
     def test_report_writer_creates_private_file(self):
         writer = load_write_private_report()
