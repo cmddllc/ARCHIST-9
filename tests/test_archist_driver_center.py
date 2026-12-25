@@ -74,6 +74,25 @@ class DriverCenterCommandTests(unittest.TestCase):
         ]
         self.assertEqual(escaped_newlines, [])
 
+    def test_nvidia_installer_requires_explicit_confirmation_and_policykit(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("messagebox.askyesno", source)
+        self.assertIn('["pkexec", helper]', source)
+        self.assertIn("Install NVIDIA Driver", source)
+        self.assertIn("Secure Boot", source)
+
+    def test_nvidia_helper_checks_hardware_before_package_changes(self):
+        helper = ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-nvidia-driver"
+        source = helper.read_text(encoding="utf-8")
+        self.assertLess(source.index("No NVIDIA PCI device was detected"), source.index("apt-get update"))
+        self.assertIn("grep -Eqi 'NVIDIA|\\[10de:'", source)
+        self.assertIn("apt-get install -y nvidia-driver", source)
+
+    def test_driver_center_disables_all_actions_during_scan(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('self.nvidia_button.configure(state="disabled")', source)
+        self.assertIn('self.nvidia_button.configure(state="normal")', source)
+
 
 if __name__ == "__main__":
     unittest.main()

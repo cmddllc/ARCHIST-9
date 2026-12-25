@@ -1,10 +1,12 @@
 #!/usr/bin/python3
 """ARCHIST Driver Center — safe hardware inventory and firmware diagnostics."""
+import os
 import queue
 import shutil
 import subprocess
 import threading
 import tkinter as tk
+from tkinter import messagebox
 
 BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
 
@@ -43,6 +45,9 @@ class DriverCenter:
         self.firmware_button = tk.Button(bar, text="Check Firmware", command=self.firmware, bg="#34445c", fg="white",
                   relief="flat", padx=13, pady=9)
         self.firmware_button.pack(side="left", padx=4)
+        self.nvidia_button = tk.Button(bar, text="Install NVIDIA Driver", command=self.install_nvidia,
+                  bg="#34445c", fg="white", relief="flat", padx=13, pady=9)
+        self.nvidia_button.pack(side="left", padx=4)
         self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
         self.status.pack(side="right")
         root.after(100, self.poll)
@@ -83,6 +88,7 @@ class DriverCenter:
         self.output.delete("1.0", "end")
         self.scan_button.configure(state="disabled")
         self.firmware_button.configure(state="disabled")
+        self.nvidia_button.configure(state="disabled")
         self.status.configure(text=title + "…")
         threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
 
@@ -98,6 +104,29 @@ class DriverCenter:
     def firmware(self):
         self.start("Checking firmware", [["fwupdmgr", "get-devices"], ["fwupdmgr", "get-updates"]])
 
+    def install_nvidia(self):
+        helper = "/usr/local/bin/archist-install-nvidia-driver"
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Driver setup unavailable",
+                "PolicyKit (pkexec) is not available. Ask an administrator to install the Debian nvidia-driver package.",
+                parent=self.root)
+            return
+        if not os.path.isfile(helper):
+            tk.messagebox.showerror("Driver setup unavailable", "The ARCHIST NVIDIA driver helper is missing.",
+                                    parent=self.root)
+            return
+        if not tk.messagebox.askyesno("Install NVIDIA driver",
+            "ARCHIST will verify that an NVIDIA GPU is present, enable Debian contrib/non-free repositories if needed, "
+            "refresh package metadata and install the official Debian nvidia-driver package. "
+            "This changes system packages and may require a reboot. Secure Boot may require additional module signing.\n\nContinue?",
+            parent=self.root):
+            return
+        try:
+            subprocess.Popen(["pkexec", helper], close_fds=True)
+            self.status.configure(text="NVIDIA driver setup started — follow the authorization prompt.")
+        except OSError as exc:
+            tk.messagebox.showerror("Driver setup failed", str(exc), parent=self.root)
+
     def poll(self):
         try:
             while True:
@@ -106,6 +135,7 @@ class DriverCenter:
                     self.busy = False
                     self.scan_button.configure(state="normal")
                     self.firmware_button.configure(state="normal")
+                    self.nvidia_button.configure(state="normal")
                     self.status.configure(text="Complete" if code == 0 else
                                           str(code) + " diagnostic(s) need attention")
                     self.output.insert("end", "\nDiagnostics completed.\n" if code == 0 else
