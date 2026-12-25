@@ -32,31 +32,73 @@ def build_scan_command(target, scanner="/usr/bin/clamscan"):
 
 
 def restore_archive(source, home):
-    """Restore regular files/directories from an ARCHIST home archive safely."""
+    """Validate an entire home archive before restoring any data."""
     home = Path(home).expanduser().resolve(strict=True)
     if not home.is_dir():
         raise NotADirectoryError(str(home))
+
+    max_entries = 100000
     with tarfile.open(source, "r:gz") as archive:
+        members = archive.getmembers()
+        if len(members) > max_entries:
+            raise ValueError("Backup contains too many entries to restore safely.")
+
         safe = []
-        for member in archive.getmembers():
+        seen = set()
+        file_paths = set()
+        required_bytes = 0
+        for member in members:
             name = PurePosixPath(member.name)
             if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "home":
                 raise ValueError("Unsafe archive path: " + member.name)
             if not (member.isdir() or member.isfile()):
                 raise ValueError("Links and special files are not allowed: " + member.name)
-            relative = Path(*name.parts[1:])
-            target = (home / relative).resolve()
+
+            relative_parts = name.parts[1:]
+            relative = Path(*relative_parts) if relative_parts else Path(".")
+            key = relative.as_posix()
+            if key in seen:
+                raise ValueError("Duplicate archive path: " + member.name)
+            seen.add(key)
+
+            if member.isfile():
+                if member.size < 0:
+                    raise ValueError("Invalid file size in backup: " + member.name)
+                file_paths.add(key)
+                required_bytes += member.size
+
+            candidate = home / relative
+            current = home
+            for part in relative.parts:
+                current = current / part
+                if current.is_symlink():
+                    raise ValueError("Existing symbolic links are not allowed in restore paths: " + str(current))
+            target = candidate.resolve()
             if target != home and home not in target.parents:
                 raise ValueError("Archive path escapes the home folder.")
             if member.isfile() and target == home:
                 raise ValueError("A file cannot replace the home folder.")
+            if target.exists():
+                if member.isdir() and not target.is_dir():
+                    raise FileExistsError(str(target))
+                if member.isfile() and not target.is_file():
+                    raise FileExistsError(str(target))
             safe.append((member, target))
+
+        for key in file_paths:
+            parts = PurePosixPath(key).parts
+            for index in range(1, len(parts)):
+                if PurePosixPath(*parts[:index]).as_posix() in file_paths:
+                    raise ValueError("A file cannot also be a parent directory: " + key)
+
+        free_bytes = shutil.disk_usage(home).free
+        reserve_bytes = min(256 * 1024 * 1024, free_bytes // 20)
+        if required_bytes > max(0, free_bytes - reserve_bytes):
+            raise OSError("Not enough free disk space to restore this backup safely.")
 
         restored = skipped = 0
         for member, target in safe:
             if member.isdir():
-                if target.exists() and not target.is_dir():
-                    raise FileExistsError(str(target))
                 target.mkdir(parents=True, exist_ok=True)
                 continue
             if target.exists():
