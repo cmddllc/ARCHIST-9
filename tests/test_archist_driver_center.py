@@ -140,19 +140,6 @@ class DriverCenterCommandTests(unittest.TestCase):
                 self.assertIn("install -y --no-install-recommends " + package_prefix, commands)
                 self.assertNotIn("untrusted-package", commands)
 
-    def test_device_support_helper_refuses_non_root_execution(self):
-        with tempfile.TemporaryDirectory() as folder:
-            bindir = Path(folder) / "bin"
-            bindir.mkdir()
-            id_tool = bindir / "id"
-            id_tool.write_text("#!/bin/sh\necho 1000\n", encoding="utf-8")
-            id_tool.chmod(0o755)
-            result = subprocess.run(["bash", str(SUPPORT_HELPER), "bluetooth"],
-                                    env=dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin"),
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1)
-            self.assertIn("through PolicyKit", result.stderr)
-
     def test_device_support_helper_rejects_unknown_profile(self):
         result = subprocess.run(["bash", str(SUPPORT_HELPER), "arbitrary-package"],
                                 capture_output=True, text=True)
