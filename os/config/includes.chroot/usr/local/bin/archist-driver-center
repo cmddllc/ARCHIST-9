@@ -6,7 +6,8 @@ import shutil
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import messagebox
+from datetime import datetime
+from tkinter import filedialog, messagebox
 
 BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
 
@@ -48,6 +49,9 @@ class DriverCenter:
         self.nvidia_button = tk.Button(bar, text="Install NVIDIA Driver", command=self.install_nvidia,
                   bg="#34445c", fg="white", relief="flat", padx=13, pady=9)
         self.nvidia_button.pack(side="left", padx=4)
+        self.save_button = tk.Button(bar, text="Save Report", command=self.save_report, bg="#34445c", fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.save_button.pack(side="left", padx=4)
         self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
         self.status.pack(side="right")
         root.after(100, self.poll)
@@ -89,8 +93,26 @@ class DriverCenter:
         self.scan_button.configure(state="disabled")
         self.firmware_button.configure(state="disabled")
         self.nvidia_button.configure(state="disabled")
+        self.save_button.configure(state="disabled")
         self.status.configure(text=title + "…")
         threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
+
+    def save_report(self):
+        """Save the visible diagnostic output to a new, private report file."""
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        destination = filedialog.asksaveasfilename(
+            parent=self.root, title="Save ARCHIST diagnostic report",
+            initialfile="ARCHIST-diagnostics-" + stamp + ".txt",
+            defaultextension=".txt", filetypes=[("Text report", "*.txt"), ("All files", "*.*")])
+        if not destination:
+            return
+        try:
+            write_private_report(destination, self.output.get("1.0", "end-1c") + "\\n")
+            messagebox.showinfo("Report saved", "Diagnostic report saved with private file permissions.", parent=self.root)
+        except FileExistsError:
+            messagebox.showerror("Report not saved", "That file already exists. Choose a new filename.", parent=self.root)
+        except OSError as exc:
+            messagebox.showerror("Report not saved", str(exc), parent=self.root)
 
     def scan(self):
         commands = [
@@ -142,6 +164,7 @@ class DriverCenter:
                     self.scan_button.configure(state="normal")
                     self.firmware_button.configure(state="normal")
                     self.nvidia_button.configure(state="normal")
+                    self.save_button.configure(state="normal")
                     self.status.configure(text="Complete" if code == 0 else
                                           str(code) + " diagnostic(s) need attention")
                     self.output.insert("end", "\nDiagnostics completed.\n" if code == 0 else
@@ -152,6 +175,21 @@ class DriverCenter:
         except queue.Empty:
             pass
         self.root.after(100, self.poll)
+
+def write_private_report(path, content):
+    """Create a new report without following symlinks or overwriting existing files."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as report:
+            report.write(content)
+    except Exception:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    return path
 
 
 if __name__ == "__main__":

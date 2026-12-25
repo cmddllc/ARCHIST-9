@@ -1,5 +1,7 @@
 """Headless regression tests for ARCHIST Driver Center diagnostics."""
 import ast
+import os
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -16,6 +18,17 @@ def load_split_available_commands():
     namespace = {}
     exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
     return namespace["split_available_commands"]
+
+
+def load_write_private_report():
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef)
+                  and node.name == "write_private_report")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {"os": os}
+    exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
+    return namespace["write_private_report"]
 
 
 class DriverCenterCommandTests(unittest.TestCase):
@@ -45,6 +58,46 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIn("result.returncode", source)
         self.assertIn("diagnostic(s) need attention", source)
         self.assertIn("[SKIP] Optional tool not installed:", source)
+
+    def test_report_writer_creates_private_file(self):
+        writer = load_write_private_report()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "report.txt")
+            self.assertEqual(writer(path, "hardware report"), path)
+            with open(path, encoding="utf-8") as report:
+                self.assertEqual(report.read(), "hardware report")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+
+    def test_report_writer_never_overwrites_existing_file(self):
+        writer = load_write_private_report()
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "report.txt")
+            with open(path, "w", encoding="utf-8") as report:
+                report.write("keep this")
+            with self.assertRaises(FileExistsError):
+                writer(path, "replacement")
+            with open(path, encoding="utf-8") as report:
+                self.assertEqual(report.read(), "keep this")
+
+    def test_report_writer_rejects_symlink_destination(self):
+        writer = load_write_private_report()
+        with tempfile.TemporaryDirectory() as folder:
+            target = os.path.join(folder, "target.txt")
+            link = os.path.join(folder, "report.txt")
+            with open(target, "w", encoding="utf-8") as report:
+                report.write("safe")
+            os.symlink(target, link)
+            with self.assertRaises(OSError):
+                writer(link, "unsafe")
+            with open(target, encoding="utf-8") as report:
+                self.assertEqual(report.read(), "safe")
+
+    def test_report_button_is_available_and_disabled_during_scan(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('text="Save Report", command=self.save_report', source)
+        self.assertIn('self.save_button.configure(state="disabled")', source)
+        self.assertIn('self.save_button.configure(state="normal")', source)
+        self.assertIn("filedialog.asksaveasfilename", source)
 
     def test_scan_clears_previous_results_before_new_run(self):
         source = SOURCE.read_text(encoding="utf-8")
