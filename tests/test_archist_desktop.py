@@ -369,7 +369,8 @@ class UpdateCenterCommandTests(unittest.TestCase):
         commands = self.build("/usr/bin/pkexec", install=True)
         self.assertEqual(commands, [
             ["/usr/bin/pkexec", "apt-get", "update"],
-            ["/usr/bin/pkexec", "apt-get", "upgrade", "-y"],
+            ["/usr/bin/pkexec", "/usr/local/bin/archist-update-center", "--snapshot"],
+            ["/usr/bin/pkexec", "apt-get", "upgrade", "-y", "--no-remove"],
         ])
         self.assertFalse(any("full-upgrade" in command for command in commands))
 
