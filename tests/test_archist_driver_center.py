@@ -111,26 +111,47 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_device_support_helper_installs_only_allowlisted_profile_packages(self):
+        expected = {
+            "wifi": "network-manager plasma-nm iw rfkill",
+            "bluetooth": "bluez blueman rfkill",
+            "audio": "pipewire-audio pipewire-pulse wireplumber",
+            "printer": "cups system-config-printer ipp-usb printer-driver-all",
+            "scanner": "sane-airscan simple-scan",
+        }
+        for profile, package_prefix in expected.items():
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as folder:
+                bindir = Path(folder) / "bin"
+                bindir.mkdir()
+                id_tool = bindir / "id"
+                id_tool.write_text("#!/bin/sh\\nprintf '0\\\\n'\\n", encoding="utf-8")
+                id_tool.chmod(0o755)
+                apt_tool = bindir / "apt-get"
+                apt_tool.write_text("#!/bin/sh\\nprintf '%s\\\\n' \\"$*\\" >> \\"$ARCHIST_APT_LOG\\"\\n",
+                                    encoding="utf-8")
+                apt_tool.chmod(0o755)
+                log = Path(folder) / "apt.log"
+                env = dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin",
+                           ARCHIST_APT_LOG=str(log))
+                result = subprocess.run(["bash", str(SUPPORT_HELPER), profile],
+                                        env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                commands = log.read_text(encoding="utf-8")
+                self.assertIn("update", commands)
+                self.assertIn("install -y --no-install-recommends " + package_prefix, commands)
+                self.assertNotIn("untrusted-package", commands)
+
+    def test_device_support_helper_refuses_non_root_execution(self):
         with tempfile.TemporaryDirectory() as folder:
             bindir = Path(folder) / "bin"
             bindir.mkdir()
             id_tool = bindir / "id"
-            id_tool.write_text("#!/bin/sh\nprintf '0\\n'\n", encoding="utf-8")
+            id_tool.write_text("#!/bin/sh\\nprintf '1000\\\\n'\\n", encoding="utf-8")
             id_tool.chmod(0o755)
-            apt_tool = bindir / "apt-get"
-            apt_tool.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$ARCHIST_APT_LOG\"\n",
-                                encoding="utf-8")
-            apt_tool.chmod(0o755)
-            log = Path(folder) / "apt.log"
-            env = dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin",
-                       ARCHIST_APT_LOG=str(log))
             result = subprocess.run(["bash", str(SUPPORT_HELPER), "bluetooth"],
-                                    env=env, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            commands = log.read_text(encoding="utf-8")
-            self.assertIn("update", commands)
-            self.assertIn("install -y --no-install-recommends bluez blueman rfkill", commands)
-            self.assertNotIn("untrusted-package", commands)
+                                    env=dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin"),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("through PolicyKit", result.stderr)
 
     def test_device_support_helper_rejects_unknown_profile(self):
         result = subprocess.run(["bash", str(SUPPORT_HELPER), "arbitrary-package"],
