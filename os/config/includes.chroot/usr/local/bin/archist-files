@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """ARCHIST Files — multi-tab graphical file browser with safe trash-first deletion."""
+import mimetypes
 import shutil
 import subprocess
 import time
@@ -9,6 +10,71 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
 FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
+
+
+MIME_LABELS = {
+    "application/pdf": "PDF document",
+    "application/zip": "ZIP archive",
+    "application/x-7z-compressed": "7-Zip archive",
+    "application/x-tar": "TAR archive",
+    "application/gzip": "Gzip archive",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel workbook",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint presentation",
+    "application/msword": "Word document",
+    "application/vnd.ms-excel": "Excel workbook",
+    "application/vnd.ms-powerpoint": "PowerPoint presentation",
+    "application/vnd.oasis.opendocument.text": "OpenDocument text",
+    "application/vnd.oasis.opendocument.spreadsheet": "OpenDocument spreadsheet",
+    "application/vnd.oasis.opendocument.presentation": "OpenDocument presentation",
+    "image/jpeg": "JPEG image",
+    "image/png": "PNG image",
+    "image/svg+xml": "SVG image",
+    "image/webp": "WebP image",
+    "audio/mpeg": "MP3 audio",
+    "audio/flac": "FLAC audio",
+    "audio/ogg": "Ogg audio",
+    "video/mp4": "MP4 video",
+    "video/x-matroska": "Matroska video",
+    "video/webm": "WebM video",
+    "text/plain": "Text document",
+}
+
+
+def detect_mime_type(path, runner=subprocess.run):
+    """Detect a file's MIME type from its name, then inspect extensionless files."""
+    path = Path(path).expanduser()
+    guessed, _encoding = mimetypes.guess_type(str(path), strict=False)
+    if guessed:
+        return guessed
+    try:
+        result = runner(
+            ["file", "--brief", "--mime-type", "--", str(path)],
+            text=True, capture_output=True, timeout=5, check=False,
+        )
+        if result.returncode == 0:
+            detected = result.stdout.strip().split(";", 1)[0]
+            if "/" in detected and " " not in detected:
+                return detected
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "application/octet-stream"
+
+
+def format_type_label(path, runner=subprocess.run):
+    """Return a readable type label while retaining a useful generic MIME fallback."""
+    mime = detect_mime_type(path, runner=runner)
+    return MIME_LABELS.get(mime, mime)
+
+
+def build_open_command(path, opener="/usr/bin/xdg-open"):
+    """Open any file through the desktop MIME association without invoking a shell."""
+    target = Path(path).expanduser().resolve(strict=True)
+    if not target.is_file():
+        raise ValueError("Choose a regular file to open.")
+    if not opener or "/" not in opener:
+        raise ValueError("A trusted absolute desktop opener is required.")
+    return [opener, str(target)]
 
 
 class BrowserTab:
@@ -114,7 +180,7 @@ class BrowserTab:
                 try:
                     stat = item.stat()
                     is_dir = item.is_dir()
-                    kind = "Folder" if is_dir else (item.suffix.lower() or "File")
+                    kind = "Folder" if is_dir else format_type_label(item)
                     size = "—" if is_dir else self.human_size(stat.st_size)
                     modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(stat.st_mtime))
                     self.tree.insert("", "end", iid=str(item),
@@ -192,7 +258,7 @@ class BrowserTab:
             self.navigate(item)
         else:
             try:
-                subprocess.Popen(["xdg-open", str(item)], start_new_session=True)
+                subprocess.Popen(build_open_command(item), start_new_session=True)
             except OSError as exc:
                 messagebox.showerror("Open failed", str(exc), parent=self.root)
 
