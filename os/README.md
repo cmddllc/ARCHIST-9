@@ -19,7 +19,7 @@ ARCHIST OS is an amd64 Linux distribution based on Debian 13 (Trixie) and KDE Pl
 
 - The ARCHIST installer launcher performs availability, graphical-session, amd64 architecture and detected-storage inventory checks before opening Calamares. It never chooses or formats a disk automatically.
 - It displays an explicit disk/partition warning before handing control to the system installer.
-- The first-run Welcome dashboard is shown once for each new user profile and provides setup shortcuts.
+- The first-run Welcome dashboard is shown once for each new user profile and provides a five-step setup checklist (personalization, apps, files, compatibility and updates/safety). Completion state is saved privately per user and can be changed later from the dashboard.
 - Calamares and its Debian settings are included in the image. Partitioning, installation, bootloader setup and post-install first boot still require end-to-end interactive testing on virtual and physical machines.
 
 ## Architecture and honest scope

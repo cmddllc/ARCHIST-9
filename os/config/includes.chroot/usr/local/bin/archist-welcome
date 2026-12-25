@@ -1,8 +1,12 @@
 #!/usr/bin/python3
-"""ARCHIST Welcome — first-run setup and getting-started dashboard."""
+"""ARCHIST Welcome — guided first-run setup and getting-started dashboard."""
+import json
+import os
 import shutil
 import subprocess
+import tempfile
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox
 
 BG = "#101827"
@@ -12,56 +16,127 @@ MUTED = "#a9b8ce"
 BLUE = "#347ff0"
 GREEN = "#20a779"
 
+SETUP_STEPS = {
+    "personalize": ("01  PERSONALIZE", "Make ARCHIST yours",
+        "Adjust display, wallpaper, keyboard, network and other preferences.",
+        "Open Settings", "systemsettings"),
+    "apps": ("02  DISCOVER APPS", "Find the tools you need",
+        "Browse ARCHIST Store or Discover to install software from configured sources.",
+        "Open ARCHIST Store", "archist-app-store"),
+    "files": ("03  YOUR FILES", "Manage documents and downloads",
+        "Browse folders, create directories, copy and move files, and use Trash.",
+        "Open ARCHIST Files", "archist-files"),
+    "compatibility": ("04  COMPATIBILITY", "Use more of your software",
+        "Linux apps are native. Wine, Android and gaming support depend on app compatibility, drivers and hardware.",
+        "Compatibility Center", "archist-compatibility"),
+    "updates": ("05  UPDATE & SAFETY", "Keep your system maintained",
+        "Check for updates and review backup and firewall options before daily use.",
+        "Update Center", "archist-update-center"),
+}
+
 
 def application_available(command):
     """Return whether an application launcher is available on PATH."""
     return shutil.which(command) is not None
 
 
+def load_setup_progress(path):
+    """Load validated first-run progress; malformed or unsupported data starts clean."""
+    target = Path(path).expanduser()
+    if target.is_symlink() or not target.is_file():
+        return set()
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return set()
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        return set()
+    completed = payload.get("completed")
+    if not isinstance(completed, list):
+        return set()
+    return {item for item in completed
+            if isinstance(item, str) and item in SETUP_STEPS}
+
+
+def save_setup_progress(path, completed):
+    """Atomically persist the allow-listed checklist with private file permissions."""
+    target = Path(path).expanduser()
+    selected = set(completed)
+    if not selected.issubset(SETUP_STEPS):
+        raise ValueError("Unknown first-run setup step.")
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if target.is_symlink():
+        raise ValueError("Setup progress file must not be a symbolic link.")
+    fd, temporary = tempfile.mkstemp(prefix=".setup-progress-", dir=str(target.parent))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump({"version": 1, "completed": sorted(selected)}, stream)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def update_setup_progress(path, step, completed=True):
+    """Set or clear one known setup step and return the resulting completion set."""
+    if step not in SETUP_STEPS:
+        raise ValueError("Unknown first-run setup step.")
+    progress = load_setup_progress(path)
+    if completed:
+        progress.add(step)
+    else:
+        progress.discard(step)
+    save_setup_progress(path, progress)
+    return progress
+
+
 class Welcome:
     def __init__(self, root):
         self.root = root
+        self.progress_path = Path.home() / ".config" / "archist" / "setup-progress.json"
+        self.progress = load_setup_progress(self.progress_path)
+        self.step_status = {}
+        self.step_buttons = {}
         root.title("Welcome to ARCHIST OS")
-        root.geometry("820x700")
-        root.minsize(650, 580)
+        root.geometry("860x760")
+        root.minsize(680, 650)
         root.configure(bg=BG)
         root.bind("<Escape>", lambda _event: root.destroy())
         root.bind("<Control-q>", lambda _event: root.destroy())
-        header = tk.Frame(root, bg=BG, padx=32, pady=25)
+        header = tk.Frame(root, bg=BG, padx=32, pady=22)
         header.pack(fill="x")
         tk.Label(header, text="YOUR DESKTOP. YOUR WAY.", bg=BG, fg=BLUE,
                  font=("Noto Sans", 9, "bold")).pack(anchor="w")
         tk.Label(header, text="Welcome to ARCHIST 9", bg=BG, fg=FG,
                  font=("Noto Sans", 27, "bold")).pack(anchor="w", pady=(6, 3))
-        tk.Label(header, text="A familiar desktop, built on an open Linux foundation.",
+        tk.Label(header, text="Complete these steps to get your system ready.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 11)).pack(anchor="w")
+        self.progress_label = tk.Label(header, text="", bg=BG, fg=GREEN,
+                                        font=("Noto Sans", 9, "bold"))
+        self.progress_label.pack(anchor="w", pady=(8, 0))
         main = tk.Frame(root, bg=BG, padx=28)
         main.pack(fill="both", expand=True)
-        self.card(main, "01  PERSONALIZE", "Make ARCHIST yours",
-                  "Adjust display, wallpaper, keyboard, network and other preferences.",
-                  "Open Settings", "systemsettings")
-        self.card(main, "02  DISCOVER APPS", "Find the tools you need",
-                  "Browse ARCHIST Store or Discover to install software from configured sources.",
-                  "Open ARCHIST Store", "archist-app-store")
-        self.card(main, "03  YOUR FILES", "Manage documents and downloads",
-                  "Browse folders, create directories, copy and move files, and use Trash.",
-                  "Open ARCHIST Files", "archist-files")
-        self.card(main, "04  COMPATIBILITY", "Use more of your software",
-                  "Linux apps are native. Wine, Android and gaming support depend on app compatibility, drivers and hardware.",
-                  "Compatibility Center", "archist-compatibility")
-        self.card(main, "05  UPDATE & SAFETY", "Keep your system maintained",
-                  "Check for updates and review backup and firewall options before daily use.",
-                  "Update Center", "archist-update-center")
-        footer = tk.Frame(root, bg=BG, padx=28, pady=18)
+        for step in SETUP_STEPS:
+            eyebrow, heading, description, action, command = SETUP_STEPS[step]
+            self.card(main, step, eyebrow, heading, description, action, command)
+        footer = tk.Frame(root, bg=BG, padx=28, pady=16)
         footer.pack(fill="x")
         tk.Label(footer, text="ARCHIST OS is alpha software. Back up data before installing.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 8)).pack(side="left")
         tk.Button(footer, text="Get Started", command=root.destroy,
                   bg=BLUE, fg="white", activebackground="#2868c9",
                   relief="flat", padx=22, pady=11, cursor="hand2").pack(side="right")
+        self.refresh_progress_display()
 
-    def card(self, parent, eyebrow, heading, description, action, command):
-        card = tk.Frame(parent, bg=CARD, padx=16, pady=10)
+    def card(self, parent, step, eyebrow, heading, description, action, command):
+        card = tk.Frame(parent, bg=CARD, padx=16, pady=9)
         card.pack(fill="x", pady=4)
         left = tk.Frame(card, bg=CARD)
         left.pack(side="left", fill="both", expand=True)
@@ -70,17 +145,46 @@ class Welcome:
         tk.Label(left, text=heading, bg=CARD, fg=FG,
                  font=("Noto Sans", 10, "bold")).pack(anchor="w", pady=(2, 1))
         tk.Label(left, text=description, bg=CARD, fg=MUTED,
-                 font=("Noto Sans", 8), justify="left", wraplength=480).pack(anchor="w")
+                 font=("Noto Sans", 8), justify="left", wraplength=470).pack(anchor="w")
+        status = tk.Label(left, text="", bg=CARD, fg=MUTED,
+                          font=("Noto Sans", 8, "bold"))
+        status.pack(anchor="w", pady=(3, 0))
+        self.step_status[step] = status
+        actions = tk.Frame(card, bg=CARD)
+        actions.pack(side="right", padx=(10, 0))
         available = application_available(command)
-        status = "Available" if available else "Not installed"
-        status_color = GREEN if available else MUTED
-        tk.Label(left, text=status, bg=CARD, fg=status_color,
-                 font=("Noto Sans", 8, "bold")).pack(anchor="w", pady=(3, 0))
-        tk.Button(card, text=action, command=lambda: self.launch(command),
+        tk.Button(actions, text=action, command=lambda: self.launch(command),
                   state="normal" if available else "disabled",
                   bg="#263a58", fg=FG, disabledforeground=MUTED,
                   activebackground=BLUE, relief="flat", padx=10, pady=8,
-                  cursor="hand2").pack(side="right", padx=(12, 0))
+                  cursor="hand2").pack(fill="x", pady=(0, 5))
+        mark = tk.Button(actions, text="Mark complete",
+                         command=lambda key=step: self.toggle_step(key),
+                         bg="#203c38", fg=GREEN, activebackground="#285448",
+                         relief="flat", padx=10, pady=7, cursor="hand2")
+        mark.pack(fill="x")
+        self.step_buttons[step] = mark
+
+    def refresh_progress_display(self):
+        total = len(SETUP_STEPS)
+        done = len(self.progress)
+        self.progress_label.configure(text=f"SETUP PROGRESS  {done} / {total} completed")
+        for step, status in self.step_status.items():
+            complete = step in self.progress
+            status.configure(text="✓  Completed" if complete else "○  Not completed",
+                             fg=GREEN if complete else MUTED)
+            self.step_buttons[step].configure(
+                text="Undo completion" if complete else "Mark complete")
+
+    def toggle_step(self, step):
+        try:
+            self.progress = update_setup_progress(
+                self.progress_path, step, completed=(step not in self.progress))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not save setup progress", str(exc),
+                                 parent=self.root)
+            return
+        self.refresh_progress_display()
 
     def launch(self, command):
         executable = shutil.which(command)
