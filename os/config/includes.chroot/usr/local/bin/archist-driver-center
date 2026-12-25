@@ -54,6 +54,19 @@ class DriverCenter:
         self.save_button.pack(side="left", padx=4)
         self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
         self.status.pack(side="right")
+        tools_bar = tk.Frame(root, bg=BG)
+        tools_bar.pack(fill="x", padx=22, pady=(0, 14))
+        self.open_buttons = []
+        for label, action in (
+            ("Wi-Fi Settings", self.open_wifi_settings),
+            ("Bluetooth", self.open_bluetooth_settings),
+            ("Audio", self.open_audio_settings),
+            ("Printers", self.open_printer_settings),
+        ):
+            button = tk.Button(tools_bar, text=label, command=action, bg="#26364b", fg="white",
+                               relief="flat", padx=14, pady=8)
+            button.pack(side="left", padx=4)
+            self.open_buttons.append(button)
         root.after(100, self.poll)
         self.scan()
 
@@ -113,6 +126,40 @@ class DriverCenter:
             messagebox.showerror("Report not saved", "That file already exists. Choose a new filename.", parent=self.root)
         except OSError as exc:
             messagebox.showerror("Report not saved", str(exc), parent=self.root)
+
+    def open_settings_tool(self, label, candidates):
+        """Open an installed desktop settings tool without changing system state."""
+        command = launch_first_available(candidates, shutil.which, subprocess.Popen)
+        if command is None:
+            messagebox.showerror(
+                label + " unavailable",
+                "No compatible settings application was found. Check the installed packages in ARCHIST Store.",
+                parent=self.root)
+            return
+        self.status.configure(text=label + " opened")
+
+    def open_wifi_settings(self):
+        self.open_settings_tool("Wi-Fi settings", [
+            ["kcmshell6", "kcm_networkmanagement"],
+            ["nm-connection-editor"],
+        ])
+
+    def open_bluetooth_settings(self):
+        self.open_settings_tool("Bluetooth settings", [
+            ["kcmshell6", "kcm_bluetooth"],
+            ["blueman-manager"],
+        ])
+
+    def open_audio_settings(self):
+        self.open_settings_tool("Audio settings", [
+            ["kcmshell6", "kcm_pulseaudio"],
+            ["pavucontrol"],
+        ])
+
+    def open_printer_settings(self):
+        self.open_settings_tool("Printer settings", [
+            ["system-config-printer"],
+        ])
 
     def scan(self):
         commands = [
@@ -175,6 +222,19 @@ class DriverCenter:
         except queue.Empty:
             pass
         self.root.after(100, self.poll)
+
+def launch_first_available(candidates, which, popen):
+    """Launch the first installed settings command, without a shell."""
+    for command in candidates:
+        if not which(command[0]):
+            continue
+        try:
+            popen(command, close_fds=True)
+            return command
+        except OSError:
+            continue
+    return None
+
 
 def write_private_report(path, content):
     """Create a new report without following symlinks or overwriting existing files."""
