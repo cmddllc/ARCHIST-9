@@ -41,6 +41,22 @@ MIME_LABELS = {
 }
 
 
+def quick_access_locations(home=None):
+    """Return standard user folders and Trash without assuming they exist."""
+    home = Path(home or Path.home()).expanduser()
+    locations = [
+        ("Home", home),
+        ("Desktop", home / "Desktop"),
+        ("Documents", home / "Documents"),
+        ("Downloads", home / "Downloads"),
+        ("Pictures", home / "Pictures"),
+        ("Music", home / "Music"),
+        ("Videos", home / "Videos"),
+        ("Trash", home / ".local/share/Trash/files"),
+    ]
+    return [(label, path) for label, path in locations if path.is_dir()]
+
+
 def detect_mime_type(path, runner=subprocess.run):
     """Detect a file's MIME type from its name, then inspect extensionless files."""
     path = Path(path).expanduser()
@@ -129,6 +145,15 @@ class BrowserTab:
 
         content = tk.Frame(self.frame, bg=BG, padx=16, pady=12)
         content.pack(fill="both", expand=True)
+        quick = tk.Frame(content, bg=PANEL, padx=8, pady=10)
+        quick.pack(side="left", fill="y", padx=(0, 12))
+        tk.Label(quick, text="QUICK ACCESS", bg=PANEL, fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w", padx=8, pady=(2, 8))
+        for label, target in quick_access_locations():
+            tk.Button(quick, text=label, command=lambda path=target: self.navigate(path),
+                      bg=PANEL, fg=FG, activebackground=ACCENT, activeforeground="white",
+                      relief="flat", anchor="w", padx=10, pady=7, width=13
+                      ).pack(fill="x", pady=1)
         self.tree = ttk.Treeview(content, columns=("type", "size", "modified"),
                                  show="tree headings", selectmode="browse")
         self.tree.heading("#0", text="Name")
