@@ -38,7 +38,7 @@ def inspect_deb_package(path, runner=subprocess.run):
         raise ValueError("Choose an existing regular .deb package file.")
     try:
         result = runner(
-            ["dpkg-deb", "--show", "--showformat=\${Package}\\t\${Version}\\t\${Architecture}", str(target)],
+            ["dpkg-deb", "--show", "--showformat=${Package}\\t${Version}\\t${Architecture}", str(target)],
             text=True, capture_output=True, timeout=20, check=False,
         )
     except (OSError, subprocess.SubprocessError) as exc:
