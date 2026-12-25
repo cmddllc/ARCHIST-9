@@ -1,37 +1,131 @@
 #!/usr/bin/python3
-"""ARCHIST Update Center — safe, visible APT maintenance."""
+"""ARCHIST Update Center — visible APT maintenance and package recovery points."""
+import datetime
+import json
+import os
 import queue
+import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import threading
 import tkinter as tk
-from tkinter import messagebox
+from pathlib import Path
+from tkinter import filedialog, messagebox
 
 BG = "#101827"
 PANEL = "#1c2940"
 FG = "#f4f7fc"
 MUTED = "#a9b8ce"
 BLUE = "#347ff0"
+SNAPSHOT_DIR = Path("/var/lib/archist/update-history")
+MAX_SNAPSHOTS = 20
+MAX_PACKAGES = 50000
+PACKAGE_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?$")
+APT_VERSION_RE = re.compile(r"^[A-Za-z0-9.+:~_-]+$")
 
 
-def build_update_commands(pkexec, install=False):
+def build_update_commands(pkexec, install=False, executable="/usr/local/bin/archist-update-center"):
     """Build conservative APT commands; upgrades never auto-remove packages."""
     if not pkexec:
         return []
     commands = [[pkexec, "apt-get", "update"]]
     if install:
-        commands.append([pkexec, "apt-get", "upgrade", "-y"])
+        commands.extend([
+            [pkexec, executable, "--snapshot"],
+            [pkexec, "apt-get", "upgrade", "-y", "--no-remove"],
+        ])
     else:
         commands.append(["apt-get", "list", "--upgradable"])
     return commands
+
+
+def snapshot_installed_packages(snapshot_dir=SNAPSHOT_DIR, runner=subprocess.run, now=None):
+    """Atomically save installed package versions before an upgrade."""
+    result = runner(
+        ["dpkg-query", "-W", "-f=${binary:Package}\\t${Version}\\n"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    )
+    if result.returncode:
+        raise RuntimeError("Could not read installed package versions: " + result.stderr.strip())
+    packages = {}
+    for line in result.stdout.splitlines():
+        if not line:
+            continue
+        fields = line.split("\t", 1)
+        if len(fields) != 2 or not PACKAGE_RE.fullmatch(fields[0]) or not fields[1]:
+            raise ValueError("Invalid package/version record returned by dpkg-query.")
+        if "\n" in fields[1] or "\t" in fields[1]:
+            raise ValueError("Invalid package version record.")
+        packages[fields[0]] = fields[1]
+        if len(packages) > MAX_PACKAGES:
+            raise ValueError("Installed package list exceeds the recovery-point safety limit.")
+    if not packages:
+        raise RuntimeError("No installed package versions were returned; recovery point not created.")
+
+    directory = Path(snapshot_dir)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    stamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y%m%dT%H%M%S%fZ")
+    destination = directory / (stamp + ".json")
+    payload = {
+        "format": 1,
+        "created_at": (now or datetime.datetime.now(datetime.timezone.utc)).isoformat(),
+        "system": "ARCHIST OS",
+        "packages": dict(sorted(packages.items())),
+    }
+    fd, temporary = tempfile.mkstemp(prefix=".recovery-", suffix=".tmp", dir=str(directory))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+        os.chmod(destination, 0o600)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+    old = sorted(directory.glob("*.json"), key=lambda item: item.name, reverse=True)
+    for stale in old[MAX_SNAPSHOTS:]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    return destination
+
+
+def build_rollback_command(snapshot_path, apt_get="/usr/bin/apt-get"):
+    """Build a non-mutating APT simulation from a trusted-format package manifest."""
+    source = Path(snapshot_path)
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("Choose a regular recovery-point file.")
+    with source.open(encoding="utf-8") as stream:
+        data = json.load(stream)
+    packages = data.get("packages") if isinstance(data, dict) and data.get("format") == 1 else None
+    if not isinstance(packages, dict) or not packages or len(packages) > MAX_PACKAGES:
+        raise ValueError("Recovery point has an unsupported or empty package manifest.")
+    command = [apt_get, "--simulate", "--no-remove", "install"]
+    for name, version in sorted(packages.items()):
+        if (not isinstance(name, str) or not PACKAGE_RE.fullmatch(name)
+                or not isinstance(version, str) or not APT_VERSION_RE.fullmatch(version)):
+            raise ValueError("Recovery point contains an invalid package/version entry.")
+        command.append(name + "=" + version)
+    return command
 
 
 class UpdateCenter:
     def __init__(self, root):
         self.root = root
         root.title("ARCHIST Update Center")
-        root.geometry("780x560")
-        root.minsize(620, 440)
+        root.geometry("850x600")
+        root.minsize(680, 480)
         root.configure(bg=BG)
         self.events = queue.Queue()
         self.busy = False
@@ -39,7 +133,7 @@ class UpdateCenter:
         header.pack(fill="x")
         tk.Label(header, text="ARCHIST UPDATE CENTER", bg=BG, fg=FG,
                  font=("Noto Sans", 19, "bold")).pack(anchor="w")
-        tk.Label(header, text="Keep your system and installed packages up to date.",
+        tk.Label(header, text="Updates with package recovery points before installation.",
                  bg=BG, fg=MUTED, font=("Noto Sans", 10)).pack(anchor="w", pady=(4, 0))
         self.output = tk.Text(root, bg=PANEL, fg=FG, insertbackground=FG,
                               relief="flat", wrap="word", padx=14, pady=12,
@@ -48,13 +142,15 @@ class UpdateCenter:
         bar = tk.Frame(root, bg=BG, padx=24, pady=12)
         bar.pack(fill="x")
         self.check_btn = tk.Button(bar, text="Check for Updates",
-            command=self.check, bg=BLUE, fg="white", relief="flat",
-            padx=14, pady=10)
+            command=self.check, bg=BLUE, fg="white", relief="flat", padx=12, pady=10)
         self.check_btn.pack(side="left")
         self.install_btn = tk.Button(bar, text="Install Updates",
-            command=self.install, bg="#147d68", fg="white", relief="flat",
-            padx=14, pady=10)
-        self.install_btn.pack(side="left", padx=8)
+            command=self.install, bg="#147d68", fg="white", relief="flat", padx=12, pady=10)
+        self.install_btn.pack(side="left", padx=7)
+        self.recovery_btn = tk.Button(bar, text="Preview Recovery",
+            command=self.preview_recovery, bg="#34445e", fg="white", relief="flat",
+            padx=12, pady=10)
+        self.recovery_btn.pack(side="left")
         self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
         self.status.pack(side="right")
         self.root.after(100, self.poll)
@@ -70,12 +166,11 @@ class UpdateCenter:
             return
         if not shutil.which("pkexec"):
             messagebox.showerror("Authorization unavailable",
-                "PolicyKit (pkexec) is required to manage system packages.",
-                parent=self.root)
+                "PolicyKit (pkexec) is required to manage system packages.", parent=self.root)
             return
         self.busy = True
-        self.check_btn.configure(state="disabled")
-        self.install_btn.configure(state="disabled")
+        for button in (self.check_btn, self.install_btn, self.recovery_btn):
+            button.configure(state="disabled")
         self.status.configure(text=title)
         self.write("\n=== " + title + " ===\n")
         threading.Thread(target=self.worker, args=(commands,), daemon=True).start()
@@ -106,10 +201,9 @@ class UpdateCenter:
                 line, code = self.events.get_nowait()
                 if line is None:
                     self.busy = False
-                    self.check_btn.configure(state="normal")
-                    self.install_btn.configure(state="normal")
-                    self.status.configure(text="Finished" if code == 0 else
-                                          "Failed — see output")
+                    for button in (self.check_btn, self.install_btn, self.recovery_btn):
+                        button.configure(state="normal")
+                    self.status.configure(text="Finished" if code == 0 else "Failed — see output")
                     self.write("\nCompleted successfully.\n" if code == 0 else
                                f"\nOperation failed (exit code {code}).\n")
                 elif line:
@@ -123,14 +217,36 @@ class UpdateCenter:
 
     def install(self):
         if not messagebox.askyesno("Confirm system update",
-            "Install available package upgrades now? Review package changes "
-            "and keep your computer connected to power.", parent=self.root):
+            "ARCHIST will first save an installed-package recovery point, then install "
+            "available upgrades without automatically removing packages. This is not "
+            "a full disk snapshot; some old package versions may no longer be downloadable. "
+            "Keep your computer connected to power.", parent=self.root):
             return
         self.start(build_update_commands(shutil.which("pkexec"), install=True),
-                   "Installing available upgrades…")
+                   "Saving recovery point and installing upgrades…")
+
+    def preview_recovery(self):
+        source = filedialog.askopenfilename(parent=self.root,
+            initialdir=str(SNAPSHOT_DIR) if SNAPSHOT_DIR.exists() else str(Path.home()),
+            filetypes=[("ARCHIST recovery points", "*.json")])
+        if not source:
+            return
+        try:
+            command = build_rollback_command(source)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            messagebox.showerror("Recovery point unavailable", str(exc), parent=self.root)
+            return
+        self.start([command], "Simulating package recovery — no changes will be made…")
 
 
 if __name__ == "__main__":
-    app = tk.Tk()
-    UpdateCenter(app)
-    app.mainloop()
+    if sys.argv[1:] == ["--snapshot"]:
+        try:
+            print("ARCHIST recovery point: " + str(snapshot_installed_packages()))
+        except (OSError, RuntimeError, ValueError) as exc:
+            print("Could not create recovery point: " + str(exc), file=sys.stderr)
+            sys.exit(1)
+    else:
+        app = tk.Tk()
+        UpdateCenter(app)
+        app.mainloop()
