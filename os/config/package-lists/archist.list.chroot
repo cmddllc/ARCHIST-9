@@ -24,6 +24,16 @@ ark
 okular
 gwenview
 vlc
+libreoffice
+gimp
+inkscape
+audacity
+ffmpeg
+gstreamer1.0-libav
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+file
 firefox-esr
 network-manager
 network-manager-applet
