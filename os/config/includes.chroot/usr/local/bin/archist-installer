@@ -30,9 +30,10 @@ def find_calamares(which=shutil.which):
     return which("calamares") or which("calamares-install-debian")
 
 
-def find_pkexec(which=shutil.which):
+def find_pkexec(which=None):
     """Return the PolicyKit privilege broker when it is installed."""
-    return which("pkexec")
+    resolver = which or shutil.which
+    return resolver("pkexec")
 
 
 def has_installer_authorization(effective_uid, pkexec):
