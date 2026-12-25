@@ -8,6 +8,11 @@ on:
       - "os/**"
       - "tests/**"
       - ".github/workflows/build-archist-os.yml"
+  pull_request:
+    paths:
+      - "os/**"
+      - "tests/**"
+      - ".github/workflows/build-archist-os.yml"
 
 permissions:
   contents: read
