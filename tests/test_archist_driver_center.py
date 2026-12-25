@@ -145,7 +145,7 @@ class DriverCenterCommandTests(unittest.TestCase):
             bindir = Path(folder) / "bin"
             bindir.mkdir()
             id_tool = bindir / "id"
-            id_tool.write_text("#!/bin/sh\\nprintf '1000\\\\n'\\n", encoding="utf-8")
+            id_tool.write_text("#!/bin/sh\necho 1000\n", encoding="utf-8")
             id_tool.chmod(0o755)
             result = subprocess.run(["bash", str(SUPPORT_HELPER), "bluetooth"],
                                     env=dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin"),
