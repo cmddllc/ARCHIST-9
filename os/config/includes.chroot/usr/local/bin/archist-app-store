@@ -1,10 +1,12 @@
 #!/usr/bin/python3
 """ARCHIST Store — searchable APT/Flatpak catalogue with install and uninstall."""
+import re
 import shutil
 import subprocess
+from pathlib import Path
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 CATALOG = [
     ("Firefox ESR", "Internet", "firefox-esr", "org.mozilla.firefox"),
@@ -24,6 +26,39 @@ CATALOG = [
 ]
 BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
 FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
+
+
+def inspect_deb_package(path, runner=subprocess.run):
+    """Validate a local Debian package and return its safe display metadata."""
+    source = Path(path).expanduser()
+    if source.is_symlink():
+        raise ValueError("Symbolic links are not accepted as local package files.")
+    target = source.resolve(strict=True)
+    if target.suffix.lower() != ".deb" or not target.is_file():
+        raise ValueError("Choose an existing regular .deb package file.")
+    try:
+        result = runner(
+            ["dpkg-deb", "--show", "--showformat=${Package}\\t${Version}\\t${Architecture}", str(target)],
+            text=True, capture_output=True, timeout=20, check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("Could not inspect this Debian package: " + str(exc)) from exc
+    if result.returncode != 0:
+        raise ValueError((result.stderr or "Invalid Debian package archive.")[-1200:])
+    fields = result.stdout.strip().split("\t")
+    if len(fields) != 3:
+        raise ValueError("Package metadata is incomplete or malformed.")
+    package, version, architecture = fields
+    if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", package):
+        raise ValueError("The package name is invalid.")
+    if not version or not re.fullmatch(r"[A-Za-z0-9.+:~_-]+", version):
+        raise ValueError("The package version is invalid.")
+    if architecture not in ("amd64", "all"):
+        raise ValueError("This ARCHIST build accepts amd64 or architecture-independent .deb packages only.")
+    return {"path": str(target), "package": package, "version": version,
+            "architecture": architecture}
+
+
 
 
 class Store:
@@ -120,7 +155,8 @@ class Store:
                    ("Install APT", lambda: self.install("apt"), ACCENT),
                    ("Install Flatpak", lambda: self.install("flatpak"), "#087f75"),
                    ("Remove APT", lambda: self.remove("apt"), "#8c4b54"),
-                   ("Remove Flatpak", lambda: self.remove("flatpak"), "#8c4b54"))
+                   ("Remove Flatpak", lambda: self.remove("flatpak"), "#8c4b54"),
+                   ("Install Local .deb", self.install_local_deb, "#087f75"))
         for label, action, color in buttons:
             tk.Button(footer, text=label, command=action, bg=color, fg="white",
                       relief="flat", padx=10, pady=9).pack(side="right", padx=3)
@@ -252,6 +288,67 @@ class Store:
                 self.set_busy(False, ("Completed: " if ok else "Failed: ") + name)
                 if not ok:
                     messagebox.showerror("ARCHIST Store", detail or "Package manager failed.", parent=self.root)
+                self.refresh_installed()
+            self.root.after(0, finish)
+        threading.Thread(target=worker, daemon=True).start()
+
+
+    def install_local_deb(self):
+        if self.busy:
+            return
+        if not shutil.which("pkexec") or not shutil.which("dpkg-deb"):
+            messagebox.showerror("Unavailable", "PolicyKit (pkexec) and dpkg-deb are required.", parent=self.root)
+            return
+        selected = filedialog.askopenfilename(
+            title="Choose a Debian package",
+            filetypes=[("Debian packages", "*.deb"), ("All files", "*.*")],
+            parent=self.root,
+        )
+        if not selected:
+            return
+        self.set_busy(True, "Inspecting local Debian package…")
+
+        def worker():
+            try:
+                metadata = inspect_deb_package(selected)
+                self.root.after(0, lambda: self.confirm_local_deb(metadata))
+            except Exception as exc:
+                detail = str(exc)
+                def failed():
+                    self.set_busy(False, "Package inspection failed.")
+                    messagebox.showerror("Invalid Debian package", detail, parent=self.root)
+                self.root.after(0, failed)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def confirm_local_deb(self, metadata):
+        self.set_busy(False, "Package metadata verified.")
+        prompt = (
+            "Install this local Debian package?\n\n"
+            "Package: " + metadata["package"] + "\n"
+            "Version: " + metadata["version"] + "\n"
+            "Architecture: " + metadata["architecture"] + "\n"
+            "File: " + metadata["path"] + "\n\n"
+            "Only install packages from a source you trust. A local .deb file may contain software "
+            "that can access your files and system. Dependencies may also be installed."
+        )
+        if not messagebox.askyesno("Confirm local package install", prompt, parent=self.root):
+            return
+        self.set_busy(True, "Installing " + metadata["package"] + "…")
+
+        def worker():
+            try:
+                result = subprocess.run(
+                    ["pkexec", "apt", "install", "-y", metadata["path"]],
+                    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=3600,
+                )
+                ok, detail = result.returncode == 0, result.stdout[-2200:]
+            except Exception as exc:
+                ok, detail = False, str(exc)
+            def finish():
+                self.set_busy(False, ("Installed: " if ok else "Install failed: ") + metadata["package"])
+                if not ok:
+                    messagebox.showerror("ARCHIST Store", detail or "APT could not install the package.",
+                                         parent=self.root)
                 self.refresh_installed()
             self.root.after(0, finish)
         threading.Thread(target=worker, daemon=True).start()
