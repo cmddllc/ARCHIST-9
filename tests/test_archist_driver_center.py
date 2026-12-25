@@ -97,6 +97,26 @@ class DriverCenterCommandTests(unittest.TestCase):
         self.assertIsNone(launch([["missing-tool"]], lambda _name: None,
                                  lambda *_args, **_kwargs: self.fail("must not launch")))
 
+    def test_driver_center_exposes_device_support_setup_buttons(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        for text in ("Set Up Wi-Fi", "Set Up Bluetooth", "Set Up Audio",
+                     "Set Up Printers", "Set Up Scanner", "archist-install-device-support"):
+            with self.subTest(text=text):
+                self.assertIn(text, source)
+
+    def test_device_setup_requires_policykit_and_explicit_confirmation(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('if not shutil.which("pkexec") or not os.path.isfile(helper):', source)
+        self.assertIn("messagebox.askyesno", source)
+        self.assertIn('["pkexec", helper, profile]', source)
+        self.assertIn("no third-party repositories are added", source.lower())
+
+    def test_support_controls_are_disabled_during_device_setup(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("for button in self.open_buttons + self.support_buttons:", source)
+        self.assertIn('button.configure(state="disabled")', source)
+        self.assertIn('button.configure(state="normal")', source)
+
     def test_driver_center_exposes_wifi_bluetooth_audio_and_printer_shortcuts(self):
         source = SOURCE.read_text(encoding="utf-8")
         for text in ("Wi-Fi Settings", "Bluetooth", "Audio", "Printers",

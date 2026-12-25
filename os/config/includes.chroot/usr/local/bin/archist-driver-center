@@ -67,6 +67,23 @@ class DriverCenter:
                                relief="flat", padx=14, pady=8)
             button.pack(side="left", padx=4)
             self.open_buttons.append(button)
+        support_bar = tk.Frame(root, bg=BG)
+        support_bar.pack(fill="x", padx=22, pady=(0, 14))
+        self.support_buttons = []
+        for label, profile in (
+            ("Set Up Wi-Fi", "wifi"),
+            ("Set Up Bluetooth", "bluetooth"),
+            ("Set Up Audio", "audio"),
+            ("Set Up Printers", "printer"),
+            ("Set Up Scanner", "scanner"),
+        ):
+            button = tk.Button(support_bar, text=label,
+                               command=lambda selected=profile, title=label:
+                                   self.setup_device_support(selected, title),
+                               bg="#34445c", fg="white", relief="flat", padx=12, pady=8)
+            button.pack(side="left", padx=3)
+            self.support_buttons.append(button)
+        self.operation_label = "Diagnostics"
         root.after(100, self.poll)
         self.scan()
 
@@ -107,6 +124,9 @@ class DriverCenter:
         self.firmware_button.configure(state="disabled")
         self.nvidia_button.configure(state="disabled")
         self.save_button.configure(state="disabled")
+        for button in self.open_buttons + self.support_buttons:
+            button.configure(state="disabled")
+        self.operation_label = title
         self.status.configure(text=title + "…")
         threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
 
@@ -161,6 +181,55 @@ class DriverCenter:
             ["system-config-printer"],
         ])
 
+    def setup_device_support(self, profile, label):
+        """Install a fixed, reviewed device-support bundle after user approval."""
+        if self.busy:
+            return
+        helper = "/usr/local/bin/archist-install-device-support"
+        if not shutil.which("pkexec") or not os.path.isfile(helper):
+            messagebox.showerror(
+                "Device setup unavailable",
+                "PolicyKit (pkexec) or the ARCHIST device-support helper is missing.",
+                parent=self.root)
+            return
+        packages = {
+            "wifi": "NetworkManager and common Intel, Realtek, Atheros, Broadcom and MediaTek firmware",
+            "bluetooth": "BlueZ and Blueman Bluetooth services and manager",
+            "audio": "PipeWire, ALSA controls and common Intel SOF audio firmware",
+            "printer": "CUPS, printer setup tools, USB IPP and common printer drivers",
+            "scanner": "SANE network scanning and Simple Scan",
+        }
+        description = packages.get(profile)
+        if description is None:
+            messagebox.showerror("Device setup unavailable", "Unknown support profile.", parent=self.root)
+            return
+        if not messagebox.askyesno(
+                "Set up " + label,
+                "ARCHIST will refresh official Debian package metadata and install the " + description +
+                ". Existing installed packages are kept; no third-party repositories are added. "
+                "An internet connection is required and some devices may need a reboot.\n\nContinue?",
+                parent=self.root):
+            return
+        self.busy = True
+        self.operation_label = label
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        for button in (self.scan_button, self.firmware_button, self.nvidia_button, self.save_button):
+            button.configure(state="disabled")
+        for button in self.open_buttons + self.support_buttons:
+            button.configure(state="disabled")
+        self.status.configure(text="Waiting for administrator approval…")
+        self.output.insert("end", "Starting " + label + " setup. Approve the PolicyKit prompt to continue.\n")
+        def worker():
+            try:
+                process = subprocess.Popen(["pkexec", helper, profile], close_fds=True)
+                code = process.wait()
+                self.events.put((None, code))
+            except OSError as exc:
+                self.events.put(("[ERROR] " + str(exc) + "\n", None))
+                self.events.put((None, 1))
+        threading.Thread(target=worker, daemon=True).start()
+
     def scan(self):
         commands = [
             # Network and wireless readiness (read-only status; no network changes).
@@ -212,10 +281,14 @@ class DriverCenter:
                     self.firmware_button.configure(state="normal")
                     self.nvidia_button.configure(state="normal")
                     self.save_button.configure(state="normal")
+                    for button in self.open_buttons + self.support_buttons:
+                        button.configure(state="normal")
+                    label = getattr(self, "operation_label", "Diagnostics")
                     self.status.configure(text="Complete" if code == 0 else
-                                          str(code) + " diagnostic(s) need attention")
-                    self.output.insert("end", "\nDiagnostics completed.\n" if code == 0 else
-                                       "\nDiagnostics completed with " + str(code) + " warning(s).\n")
+                                          label + " failed (exit " + str(code) + ")")
+                    self.output.insert("end", "\n" + label + (" completed.\n" if code == 0 else
+                                       " finished with errors.\n"))
+                    self.operation_label = "Diagnostics"
                 elif line:
                     self.output.insert("end", line)
                     self.output.see("end")
