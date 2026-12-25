@@ -123,10 +123,10 @@ class DriverCenterCommandTests(unittest.TestCase):
                 bindir = Path(folder) / "bin"
                 bindir.mkdir()
                 id_tool = bindir / "id"
-                id_tool.write_text("#!/bin/sh\\nprintf '0\\\\n'\\n", encoding="utf-8")
+                id_tool.write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
                 id_tool.chmod(0o755)
                 apt_tool = bindir / "apt-get"
-                apt_tool.write_text("#!/bin/sh\\nprintf '%s\\\\n' \\"$*\\" >> \\"$ARCHIST_APT_LOG\\"\\n",
+                apt_tool.write_text("#!/bin/sh\necho \"$*\" >> \"$ARCHIST_APT_LOG\"\n",
                                     encoding="utf-8")
                 apt_tool.chmod(0o755)
                 log = Path(folder) / "apt.log"
