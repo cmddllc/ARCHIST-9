@@ -67,7 +67,7 @@ def format_type_label(path, runner=subprocess.run):
     return MIME_LABELS.get(mime, mime)
 
 
-def build_open_command(path, opener="xdg-open"):
+def build_open_command(path, opener="/usr/bin/xdg-open"):
     """Open any file through the desktop MIME association without invoking a shell."""
     target = Path(path).expanduser().resolve(strict=True)
     if not target.is_file():

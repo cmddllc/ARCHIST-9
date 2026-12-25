@@ -46,7 +46,9 @@ class FileFormatTests(unittest.TestCase):
         label = self.helpers["format_type_label"]
         self.assertEqual(label(self.root / "manual.pdf"), "PDF document")
         self.assertEqual(label(self.root / "report.docx"), "Word document")
-        self.assertEqual(label(self.root / "unknown.custom"), "application/octet-stream")
+        def unavailable(command, **kwargs):
+            return type("Result", (), {"returncode": 1, "stdout": ""})()
+        self.assertEqual(label(self.root / "unknown.custom", unavailable), "application/octet-stream")
 
     def test_extensionless_file_uses_file_mime_probe(self):
         item = self.root / "README"
@@ -68,8 +70,16 @@ class FileFormatTests(unittest.TestCase):
         item = self.root / "report ; $draft.docx"
         item.write_text("test")
         command = self.helpers["build_open_command"](item)
-        self.assertEqual(command, ["xdg-open", str(item.resolve())])
+        self.assertEqual(command, ["/usr/bin/xdg-open", str(item.resolve())])
         self.assertEqual(len(command), 2)
+
+    def test_desktop_apps_cover_common_document_media_and_image_workflows(self):
+        packages = (Path(__file__).resolve().parents[1] / "os/config/package-lists/archist.list.chroot").read_text(encoding="utf-8")
+        for package in ("libreoffice", "gimp", "inkscape", "audacity", "ffmpeg",
+                        "gstreamer1.0-libav", "gstreamer1.0-plugins-good",
+                        "gstreamer1.0-plugins-bad", "gstreamer1.0-plugins-ugly", "file"):
+            with self.subTest(package=package):
+                self.assertRegex(packages, rf"(?m)^{package}$")
 
     def test_open_command_rejects_missing_or_non_file_targets(self):
         with self.assertRaises(FileNotFoundError):
