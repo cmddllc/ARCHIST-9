@@ -11,7 +11,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "os/config/includes.chroot/usr/lo
 def load_helpers():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    wanted = {"detect_mime_type", "format_type_label", "build_open_command"}
+    wanted = {"quick_access_locations", "detect_mime_type", "format_type_label", "build_open_command"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
     namespace = {
         "Path": Path, "mimetypes": mimetypes, "subprocess": subprocess,
@@ -88,6 +88,25 @@ class FileFormatTests(unittest.TestCase):
         folder.mkdir()
         with self.assertRaises(ValueError):
             self.helpers["build_open_command"](folder)
+
+
+    def test_quick_access_lists_only_existing_standard_folders(self):
+        helper = self.helpers.get("quick_access_locations")
+        self.assertIsNotNone(helper)
+        home = self.root / "home"
+        home.mkdir()
+        (home / "Downloads").mkdir()
+        (home / ".local/share/Trash/files").mkdir(parents=True)
+        locations = helper(home)
+        self.assertEqual([(label, path.name) for label, path in locations],
+                         [("Home", "home"), ("Downloads", "Downloads"), ("Trash", "files")])
+
+    def test_file_manager_exposes_quick_access_sidebar(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        for label in ("QUICK ACCESS", "Desktop", "Documents", "Downloads",
+                      "Pictures", "Music", "Videos", "Trash"):
+            with self.subTest(label=label):
+                self.assertIn(label, source)
 
 
 if __name__ == "__main__":
