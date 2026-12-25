@@ -126,7 +126,7 @@ class DriverCenterCommandTests(unittest.TestCase):
                 id_tool.write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
                 id_tool.chmod(0o755)
                 apt_tool = bindir / "apt-get"
-                apt_tool.write_text("#!/bin/sh\necho \"$*\" >> \"$ARCHIST_APT_LOG\"\n",
+                apt_tool.write_text("#!/bin/sh\necho $* >> $ARCHIST_APT_LOG\n",
                                     encoding="utf-8")
                 apt_tool.chmod(0o755)
                 log = Path(folder) / "apt.log"
