@@ -26,7 +26,8 @@ To build locally, use Debian Trixie with `live-build`, `debootstrap`, `squashfs-
 
 | App type | Current state |
 |---|---|
-| Linux packages | Native; APT and Flatpak/Discover |\n| Local Debian `.deb` | ARCHIST Store validates package metadata and asks for confirmation before installing with APT; install only trusted files |
+| Linux packages | Native; APT and Flatpak/Discover |
+| Local Debian `.deb` | ARCHIST Store validates package metadata and asks for confirmation before installing with APT; install only trusted files |
 | AppImage | Manual execution; compatibility varies |
 | Windows EXE/MSI | Wine runtime foundations; not every app works |
 | DOS | DOSBox |
