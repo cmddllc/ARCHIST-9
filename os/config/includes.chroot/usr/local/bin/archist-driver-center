@@ -284,10 +284,15 @@ class DriverCenter:
                     for button in self.open_buttons + self.support_buttons:
                         button.configure(state="normal")
                     label = getattr(self, "operation_label", "Diagnostics")
-                    self.status.configure(text="Complete" if code == 0 else
-                                          label + " failed (exit " + str(code) + ")")
-                    self.output.insert("end", "\n" + label + (" completed.\n" if code == 0 else
-                                       " finished with errors.\n"))
+                    failure_status = (str(code) + " diagnostic(s) need attention" if label == "Diagnostics"
+                                      else label + " failed (exit " + str(code) + ")")
+                    self.status.configure(text="Complete" if code == 0 else failure_status)
+                    if label == "Diagnostics":
+                        ending = " completed.\n" if code == 0 else (
+                            " completed with " + str(code) + " warning(s).\n")
+                    else:
+                        ending = " completed.\n" if code == 0 else " finished with errors.\n"
+                    self.output.insert("end", "\n" + label + ending)
                     self.operation_label = "Diagnostics"
                 elif line:
                     self.output.insert("end", line)

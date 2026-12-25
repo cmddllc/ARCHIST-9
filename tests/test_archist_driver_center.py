@@ -1,12 +1,14 @@
 """Headless regression tests for ARCHIST Driver Center diagnostics."""
 import ast
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "os/config/includes.chroot/usr/local/bin/archist-driver-center"
+SUPPORT_HELPER = ROOT / "os/config/includes.chroot/usr/local/bin/archist-install-device-support"
 
 
 def load_split_available_commands():
@@ -96,6 +98,45 @@ class DriverCenterCommandTests(unittest.TestCase):
         launch = load_launch_first_available()
         self.assertIsNone(launch([["missing-tool"]], lambda _name: None,
                                  lambda *_args, **_kwargs: self.fail("must not launch")))
+
+    def test_device_support_helper_accepts_only_fixed_profiles(self):
+        source = SUPPORT_HELPER.read_text(encoding="utf-8")
+        for profile in ("wifi", "bluetooth", "audio", "printer", "scanner"):
+            with self.subTest(profile=profile):
+                self.assertIn(profile + ")", source)
+        self.assertIn("apt-get update", source)
+        self.assertIn('apt-get install -y --no-install-recommends "${packages[@]}"', source)
+        self.assertNotIn("add-apt-repository", source)
+        result = subprocess.run(["bash", "-n", str(SUPPORT_HELPER)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_device_support_helper_installs_only_allowlisted_profile_packages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bindir = Path(folder) / "bin"
+            bindir.mkdir()
+            id_tool = bindir / "id"
+            id_tool.write_text("#!/bin/sh\nprintf '0\\n'\n", encoding="utf-8")
+            id_tool.chmod(0o755)
+            apt_tool = bindir / "apt-get"
+            apt_tool.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$ARCHIST_APT_LOG\"\n",
+                                encoding="utf-8")
+            apt_tool.chmod(0o755)
+            log = Path(folder) / "apt.log"
+            env = dict(os.environ, PATH=str(bindir) + os.pathsep + "/usr/bin:/bin",
+                       ARCHIST_APT_LOG=str(log))
+            result = subprocess.run(["bash", str(SUPPORT_HELPER), "bluetooth"],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            commands = log.read_text(encoding="utf-8")
+            self.assertIn("update", commands)
+            self.assertIn("install -y --no-install-recommends bluez blueman rfkill", commands)
+            self.assertNotIn("untrusted-package", commands)
+
+    def test_device_support_helper_rejects_unknown_profile(self):
+        result = subprocess.run(["bash", str(SUPPORT_HELPER), "arbitrary-package"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Unknown device-support profile", result.stderr)
 
     def test_driver_center_exposes_device_support_setup_buttons(self):
         source = SOURCE.read_text(encoding="utf-8")
