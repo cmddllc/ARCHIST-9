@@ -14,6 +14,7 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 - BIOS/UEFI ISO build, boot-catalog validation, in-ISO ARCHIST identity/component checks and QEMU process smoke tests in GitHub Actions.
 - Read-only hardware diagnostics report for troubleshooting CPU, memory, storage, graphics, USB, network and audio; Driver Center can export the visible report to a new mode-0600 file without overwriting existing files.
 - Driver Center quick links open the installed KDE/network, Bluetooth, audio and printer settings tools without invoking a shell or changing system configuration.
+- Driver Center also offers confirmed, administrator-authorized setup bundles for Wi-Fi firmware, Bluetooth, PipeWire/ALSA audio, printers and scanners using only the currently configured APT repositories.
 - ClamAV on-demand malware scanning from ARCHIST Security Center; this is not real-time antivirus and does not automatically delete or quarantine files.
 
 ## Build and download
