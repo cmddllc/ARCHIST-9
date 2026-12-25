@@ -1,0 +1,53 @@
+#!/bin/bash
+# Install the official Debian NVIDIA driver only after explicit administrator authorization.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this helper through pkexec or as root." >&2
+  exit 1
+fi
+
+if ! command -v lspci >/dev/null 2>&1; then
+  echo "Cannot verify NVIDIA hardware: pciutils/lspci is unavailable." >&2
+  exit 1
+fi
+if ! lspci -nn | grep -Eqi 'NVIDIA|\[10de:'; then
+  echo "No NVIDIA PCI device was detected. No packages were changed." >&2
+  exit 1
+fi
+
+SOURCES=/etc/apt/sources.list.d/debian.sources
+if [ -f "$SOURCES" ]; then
+  python3 - "$SOURCES" <<'PY'
+import pathlib
+import sys
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+found = False
+updated = []
+required = ("contrib", "non-free", "non-free-firmware")
+for line in lines:
+    if line.startswith("Components:"):
+        found = True
+        values = line.split()[1:]
+        for component in required:
+            if component not in values:
+                values.append(component)
+        line = "Components: " + " ".join(values)
+    updated.append(line)
+if not found:
+    raise SystemExit("No Deb822 Components: field found; enable Debian contrib/non-free manually.")
+path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+PY
+elif [ -f /etc/apt/sources.list ]; then
+  sed -i -E '/^[[:space:]]*deb / { / non-free([ -]|$)/! s/$/ contrib non-free non-free-firmware/; }' /etc/apt/sources.list
+else
+  echo "Could not find Debian APT sources. Enable contrib/non-free manually." >&2
+  exit 1
+fi
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-driver
+echo
+echo "NVIDIA driver installation completed. Reboot to load the driver."
+echo "If Secure Boot is enabled, the NVIDIA kernel module may need signing/enrollment before it can load."
