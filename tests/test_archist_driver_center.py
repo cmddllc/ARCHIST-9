@@ -74,10 +74,6 @@ class DriverCenterCommandTests(unittest.TestCase):
         ]
         self.assertEqual(escaped_newlines, [])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_nvidia_installer_requires_explicit_confirmation_and_policykit(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("messagebox.askyesno", source)
@@ -96,3 +92,7 @@ if __name__ == "__main__":
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('self.nvidia_button.configure(state="disabled")', source)
         self.assertIn('self.nvidia_button.configure(state="normal")', source)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import threading
 import tkinter as tk
+from tkinter import messagebox
 
 BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
 
@@ -106,7 +107,7 @@ class DriverCenter:
     def install_nvidia(self):
         helper = "/usr/local/bin/archist-install-nvidia-driver"
         if not shutil.which("pkexec"):
-            tk.messagebox.showerror("Driver setup unavailable",
+            messagebox.showerror("Driver setup unavailable",
                 "PolicyKit (pkexec) is not available. Ask an administrator to install the Debian nvidia-driver package.",
                 parent=self.root)
             return

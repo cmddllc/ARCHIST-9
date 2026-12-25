@@ -40,7 +40,32 @@ if not found:
 path.write_text("\n".join(updated) + "\n", encoding="utf-8")
 PY
 elif [ -f /etc/apt/sources.list ]; then
-  sed -i -E '/^[[:space:]]*deb / { / non-free([ -]|$)/! s/$/ contrib non-free non-free-firmware/; }' /etc/apt/sources.list
+  python3 - /etc/apt/sources.list <<'PY'
+import pathlib
+import shlex
+import sys
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+required = ("contrib", "non-free", "non-free-firmware")
+updated = []
+found = False
+for line in lines:
+    stripped = line.lstrip()
+    if stripped.startswith(("deb ", "deb-src ")):
+        tokens = shlex.split(stripped)
+        uri_index = next((i for i, token in enumerate(tokens) if token.startswith(("http://", "https://", "file:"))), None)
+        if uri_index is not None and uri_index + 1 < len(tokens):
+            found = True
+            components = tokens[uri_index + 2:]
+            for component in required:
+                if component not in components:
+                    tokens.append(component)
+            line = " ".join(tokens)
+    updated.append(line)
+if not found:
+    raise SystemExit("No usable Debian deb/deb-src entries found.")
+path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+PY
 else
   echo "Could not find Debian APT sources. Enable contrib/non-free manually." >&2
   exit 1
