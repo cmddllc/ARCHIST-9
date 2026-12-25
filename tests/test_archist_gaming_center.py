@@ -60,7 +60,7 @@ class GamingCenterTests(unittest.TestCase):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn("messagebox.askyesno", source)
         self.assertIn("Enable Steam Play for supported titles", source)
-        self.assertIn("not every Windows game works", source)
+        self.assertIn("Not every Windows game works", source)
 
     def test_install_uses_policykit_and_existing_setup_helper(self):
         source = SOURCE.read_text(encoding="utf-8")
