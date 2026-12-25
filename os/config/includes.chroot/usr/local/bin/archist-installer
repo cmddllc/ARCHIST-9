@@ -30,6 +30,16 @@ def find_calamares(which=shutil.which):
     return which("calamares") or which("calamares-install-debian")
 
 
+def find_pkexec(which=shutil.which):
+    """Return the PolicyKit privilege broker when it is installed."""
+    return which("pkexec")
+
+
+def has_installer_authorization(effective_uid, pkexec):
+    """Check authorization readiness before allowing the user into Calamares."""
+    return effective_uid == 0 or bool(pkexec)
+
+
 def authorized_installer_command(command, effective_uid, pkexec):
     """Build an argument-safe launcher command or return None if authorization is unavailable."""
     if not command:
@@ -191,6 +201,8 @@ class Installer:
             ("Calamares installer is available", bool(find_calamares())),
             ("Running from a graphical desktop", has_graphical_session(os.environ)),
             ("System architecture: " + machine, is_supported_architecture(machine)),
+            ("Administrator authorization (root or PolicyKit)",
+             has_installer_authorization(os.geteuid(), find_pkexec())),
         ]
         disks = query_disk_inventory()
         checks.append(("At least one writable storage disk detected",
@@ -223,7 +235,7 @@ class Installer:
         if not accepted:
             return
         launch_command = authorized_installer_command(
-            command, os.geteuid(), shutil.which("pkexec"))
+            command, os.geteuid(), find_pkexec())
         if launch_command is None:
             messagebox.showerror("Authorization unavailable",
                 "PolicyKit (pkexec) is not installed. Open the installer "

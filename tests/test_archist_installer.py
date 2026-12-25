@@ -14,6 +14,8 @@ def load_helpers():
         "is_supported_architecture",
         "has_graphical_session",
         "authorized_installer_command",
+        "find_pkexec",
+        "has_installer_authorization",
         "preflight_blockers",
         "format_preflight_status",
         "parse_disk_inventory",
@@ -44,6 +46,18 @@ class InstallerPreflightTests(unittest.TestCase):
         self.assertTrue(check({"DISPLAY": ":0"}))
         self.assertTrue(check({"WAYLAND_DISPLAY": "wayland-0"}))
         self.assertFalse(check({}))
+
+    def test_authorization_readiness_allows_root_or_policykit(self):
+        ready = self.helpers["has_installer_authorization"]
+        self.assertTrue(ready(0, None))
+        self.assertTrue(ready(1000, "/usr/bin/pkexec"))
+        self.assertFalse(ready(1000, None))
+
+    def test_pkexec_lookup_uses_path_resolver(self):
+        lookup = self.helpers["find_pkexec"]
+        self.assertEqual(lookup(lambda name: "/usr/bin/pkexec" if name == "pkexec" else None),
+                         "/usr/bin/pkexec")
+        self.assertIsNone(lookup(lambda name: None))
 
     def test_authorization_command_is_argument_safe(self):
         build = self.helpers["authorized_installer_command"]
