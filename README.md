@@ -16,6 +16,7 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 - Driver Center quick links open the installed KDE/network, Bluetooth, audio and printer settings tools without invoking a shell or changing system configuration.
 - Driver Center also offers confirmed, administrator-authorized setup bundles for Wi-Fi firmware, Bluetooth, PipeWire/ALSA audio, printers and scanners using only the currently configured APT repositories.
 - ClamAV on-demand malware scanning from ARCHIST Security Center; this is not real-time antivirus and does not automatically delete or quarantine files.
+- Security Center creates home-folder backups without overwriting existing destinations, safely restores missing files, and opens Update Center for package-version recovery.
 - Security Center can refresh UFW status and explicitly enable or disable the firewall with PolicyKit confirmation; the UI re-reads status after each operation.
 - Update Center creates private, atomic package-version recovery points before upgrades, previews rollback with APT simulation, and offers a separately confirmed downgrade-capable rollback that never automatically removes packages. Package manifests are not full-disk snapshots; old package versions must remain available in configured repositories or APT cache.
 
@@ -51,4 +52,4 @@ ARCHIST is alpha software. Test in a virtual machine first. Calamares disk erase
 
 ## Development status
 
-See [ARCHIST-OS-ARCHITECTURE.md](ARCHIST-OS-ARCHITECTURE.md) and [os/README.md](os/README.md) for implemented features, limitations and remaining work. A successful ISO build or QEMU timeout is not proof that every graphical feature works; interactive VirtualBox and physical-hardware testing remains necessary.
+See [ARCHIST-OS-ARCHITECTURE.md](ARCHIST-OS-ARCHITECTURE.md) and [os/README.md](os/README.md) for implemented features, limitations and remaining work. Remaining release blockers include interactive VirtualBox/physical-hardware validation, installer end-to-end checks, signed update design, localization and accessibility review. A successful ISO build or QEMU timeout is not proof that every graphical feature works; interactive VirtualBox and physical-hardware testing remains necessary.

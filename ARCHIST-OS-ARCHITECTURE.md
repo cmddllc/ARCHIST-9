@@ -12,12 +12,12 @@ ARCHIST OS is an open-source, Linux-kernel-based desktop operating system with a
 - Wine64 and wine32:i386 runtime foundations, DOSBox and optional Steam/Waydroid setup helpers.
 - Plymouth splash and Calamares installer branding overlay.
 
-## Desktop roadmap
+## Desktop implementation status
 
-1. Integrate ARCHIST Start Menu into the Plasma panel.
-2. Deliver a cohesive taskbar, tray, search, notifications and quick settings.
-3. Build ARCHIST Settings / Control Center and a dedicated App Store frontend.
-4. Add reliable fallback/recovery behavior before replacing any core Plasma component.
+- ARCHIST Start and Hub are integrated into the KDE Plasma panel; the native Plasma taskbar, tray, notification center and quick settings remain the stable desktop backend.
+- ARCHIST Store and Files provide curated app management and multi-tab file operations, including guarded archive preview/extraction.
+- Control Center, Welcome, Compatibility, Gaming, Driver, Security and Update utilities provide focused system workflows.
+- Core Plasma components are intentionally retained so a failed ARCHIST utility does not prevent the desktop from starting.
 
 ## Compatibility strategy
 
@@ -34,13 +34,13 @@ Do not promise universal compatibility or bundle proprietary Windows/Apple compo
 
 ## Remaining engineering milestones
 
-- Complete Plasma panel integration and custom system UI.
-- Validate Plymouth boot/shutdown rendering and Calamares end-to-end installation.
-- Implement a dedicated software center, update/recovery flow and system settings frontend.
-- Improve Wine/Proton onboarding; publish per-app compatibility results.
-- Add optional Waydroid packaging only after kernel/graphics compatibility testing.
-- Test networking, audio, graphics, sleep, storage and firmware on physical hardware.
-- Add signed update/recovery strategy, accessibility, localization, documentation and release automation.
+- Validate Plymouth boot/shutdown rendering and Calamares installation end-to-end in interactive VirtualBox and on physical hardware.
+- Complete signed update/recovery design; current package rollback is APT-based and is not a full filesystem snapshot.
+- Review keyboard navigation, screen-reader labels, contrast and scaling across all ARCHIST utilities; add localization infrastructure and translations.
+- Improve Wine/Proton onboarding and publish reproducible per-app compatibility results; do not promise universal EXE/APK/macOS/iOS support.
+- Validate Waydroid only on supported kernel, binder and graphics combinations.
+- Test networking, audio, graphics, sleep, storage, firmware, suspend/resume and installer partition flows on physical hardware.
+- Keep documentation, checksums, package/license review and release automation aligned with every ISO build.
 
 ## Release criteria
 
