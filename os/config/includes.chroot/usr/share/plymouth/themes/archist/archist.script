@@ -1,0 +1,106 @@
+# ARCHIST OS animated Plymouth theme.
+# The supplied 20-frame sequence is centered and scaled to fit the display.
+Window.SetBackgroundTopColor(0.027, 0.078, 0.145);
+Window.SetBackgroundBottomColor(0.027, 0.078, 0.145);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+screen_ratio = screen_width / screen_height;
+frames = [];
+
+# Load and scale every frame once. Keep the source aspect ratio and letterbox
+# on displays that do not match the 16:9 artwork.
+for (i = 0; i < 20; i++)
+{
+    number = i + 1;
+    if (number < 10)
+        filename = "frame_0" + number + ".png";
+    else
+        filename = "frame_" + number + ".png";
+
+    source_image = Image(filename);
+    source_ratio = source_image.GetWidth() / source_image.GetHeight();
+
+    if (screen_ratio > source_ratio)
+        scale_factor = screen_height / source_image.GetHeight();
+    else
+        scale_factor = screen_width / source_image.GetWidth();
+
+    scaled_width = source_image.GetWidth() * scale_factor;
+    scaled_height = source_image.GetHeight() * scale_factor;
+    frames[i] = source_image.Scale(scaled_width, scaled_height);
+}
+
+animation_sprite = Sprite();
+animation_sprite.SetImage(frames[0]);
+animation_sprite.SetX((screen_width - frames[0].GetWidth()) / 2);
+animation_sprite.SetY((screen_height - frames[0].GetHeight()) / 2);
+animation_sprite.SetZ(10);
+
+# Plymouth calls the refresh callback repeatedly. Advancing every three
+# refreshes produces a smooth looping animation without depending on boot
+# progress, so the animation also works during shutdown and reboot.
+refresh_ticks = 0;
+fun refresh_callback ()
+{
+    refresh_ticks++;
+    frame_index = Math.Int(refresh_ticks / 3) % 20;
+    animation_sprite.SetImage(frames[frame_index]);
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Preserve visible text prompts for encrypted-volume and interactive boot
+# questions when the script theme is active.
+prompt_sprite = null;
+answer_sprite = null;
+password_sprites = [];
+
+fun clear_prompt ()
+{
+    prompt_sprite = null;
+    answer_sprite = null;
+    password_sprites = [];
+}
+
+fun DisplayPasswordCallback(prompt, bullet_count)
+{
+    clear_prompt();
+    prompt_image = Image.Text(prompt, 1, 1, 1, 1, "Noto Sans 18");
+    prompt_sprite = Sprite(prompt_image);
+    prompt_sprite.SetPosition((screen_width - prompt_image.GetWidth()) / 2,
+                              screen_height * 0.76, 10000);
+
+    bullet_image = Image.Text("*", 1, 1, 1, 1, "Noto Sans 18");
+    total_width = bullet_count * bullet_image.GetWidth();
+    start_x = (screen_width - total_width) / 2;
+    for (i = 0; i < bullet_count; i++)
+    {
+        password_sprites[i] = Sprite(bullet_image);
+        password_sprites[i].SetPosition(start_x + i * bullet_image.GetWidth(),
+                                        screen_height * 0.82, 10001);
+    }
+}
+Plymouth.SetDisplayPasswordFunction(DisplayPasswordCallback);
+
+fun DisplayQuestionCallback(prompt, entry)
+{
+    clear_prompt();
+    prompt_image = Image.Text(prompt, 1, 1, 1, 1, "Noto Sans 18");
+    prompt_sprite = Sprite(prompt_image);
+    prompt_sprite.SetPosition((screen_width - prompt_image.GetWidth()) / 2,
+                              screen_height * 0.76, 10000);
+
+    if (entry == "")
+        entry = "<answer>";
+    answer_image = Image.Text(entry, 1, 1, 1, 1, "Noto Sans 18");
+    answer_sprite = Sprite(answer_image);
+    answer_sprite.SetPosition((screen_width - answer_image.GetWidth()) / 2,
+                              screen_height * 0.82, 10001);
+}
+Plymouth.SetDisplayQuestionFunction(DisplayQuestionCallback);
+
+fun DisplayNormalCallback()
+{
+    clear_prompt();
+}
+Plymouth.SetDisplayNormalFunction(DisplayNormalCallback);

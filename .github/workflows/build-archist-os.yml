@@ -109,6 +109,12 @@ jobs:
             unsquashfs -cat /tmp/archist-filesystem.squashfs "usr/local/bin/$component" >/dev/null
           done
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'Name=ARCHIST OS'
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'ModuleName=script'
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.script | grep -q 'Plymouth.SetRefreshFunction(refresh_callback)'
+          for frame in $(seq -w 1 20); do
+            unsquashfs -cat /tmp/archist-filesystem.squashfs "usr/share/plymouth/themes/archist/frame_${frame}.png" > /dev/null
+          done
+          echo "ARCHIST animated Plymouth theme and all 20 frames are present in the ISO."
           unsquashfs -cat /tmp/archist-filesystem.squashfs var/lib/dpkg/status > /tmp/archist-dpkg-status
           assert_installed_package() {
             awk -v package="$1" '
