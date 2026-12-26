@@ -4,6 +4,8 @@ import mimetypes
 import shutil
 import subprocess
 import time
+import tarfile
+import zipfile
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -91,6 +93,35 @@ def build_open_command(path, opener="/usr/bin/xdg-open"):
     if not opener or "/" not in opener:
         raise ValueError("A trusted absolute desktop opener is required.")
     return [opener, str(target)]
+
+
+def archive_preview_entries(path, max_entries=500):
+    """List archive metadata without extracting files or following archive paths."""
+    path = Path(path).expanduser()
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("Choose a regular archive file.")
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                infos = archive.infolist()
+                rows = [(info.filename, info.file_size, info.is_dir()) for info in infos[:max_entries]]
+                return {"format": "ZIP", "entries": rows, "total": len(infos),
+                        "truncated": len(infos) > max_entries}
+        if tarfile.is_tarfile(path):
+            rows = []
+            total = 0
+            with tarfile.open(path, mode="r:*") as archive:
+                for member in archive:
+                    total += 1
+                    if len(rows) < max_entries:
+                        rows.append((member.name, member.size, member.isdir()))
+                    elif total > max_entries:
+                        break
+            return {"format": "TAR", "entries": rows, "total": total,
+                    "truncated": total > max_entries}
+    except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, RuntimeError) as exc:
+        raise ValueError("The archive could not be read safely: " + str(exc)) from exc
+    return None
 
 
 class BrowserTab:
@@ -310,6 +341,19 @@ class BrowserTab:
             view.configure(state="disabled")
             return
         try:
+            archive = archive_preview_entries(item)
+            if archive is not None:
+                view = tk.Text(window, bg=PANEL, fg=FG, wrap="none", relief="flat",
+                               font=("DejaVu Sans Mono", 9))
+                view.pack(fill="both", expand=True, padx=12, pady=12)
+                view.insert("end", f"{archive['format']} archive — {archive['total']} entries\\n\\n")
+                for name, size, is_dir in archive["entries"]:
+                    view.insert("end", ("[Folder] " if is_dir else "[File]   ")
+                                + name + ("" if is_dir else f"    {self.human_size(size)}") + "\\n")
+                if archive["truncated"]:
+                    view.insert("end", f"\\nPreview limited to first {len(archive['entries'])} entries.")
+                view.configure(state="disabled")
+                return
             if item.stat().st_size > 2 * 1024 * 1024:
                 raise ValueError("Preview is limited to files up to 2 MB.")
             if item.suffix.lower() in (".png", ".gif", ".ppm"):
