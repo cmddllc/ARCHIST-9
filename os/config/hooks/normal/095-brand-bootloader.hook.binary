@@ -44,10 +44,24 @@ if [ -f "$BINARY_DIR/isolinux/install.cfg" ]; then
         "$BINARY_DIR/isolinux/install.cfg"
 fi
 
-# Enable Debian live-boot persistence when a USB persistence volume exists.
+# Enable Plymouth's graphical splash on both BIOS and UEFI live entries.
+# Without the kernel "splash" flag, the ARCHIST theme can be present in the
+# initramfs but never be shown; keep quiet as well to avoid boot-text flicker.
 if [ -f "$BINARY_DIR/isolinux/live.cfg" ]; then
-    sed -i '/^[[:space:]]*append .*boot=live/ { /persistence/! s/$/ persistence/; }' \
-        "$BINARY_DIR/isolinux/live.cfg"
+    sed -i '/^[[:space:]]*append .*boot=live/ {
+        /persistence/! s/$/ persistence/
+        /quiet/! s/$/ quiet/
+        /splash/! s/$/ splash/
+    }' "$BINARY_DIR/isolinux/live.cfg"
+fi
+
+# Keep the same Plymouth and persistence arguments in the UEFI GRUB live entry.
+if [ -f "$BINARY_DIR/boot/grub/grub.cfg" ]; then
+    sed -i '/^[[:space:]]*linux[[:space:]].*boot=live/ {
+        /persistence/! s/$/ persistence/
+        /quiet/! s/$/ quiet/
+        /splash/! s/$/ splash/
+    }' "$BINARY_DIR/boot/grub/grub.cfg"
 fi
 
 # Apply a clean, high-contrast ARCHIST theme to the UEFI GRUB menu.

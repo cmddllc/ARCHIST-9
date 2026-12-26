@@ -141,6 +141,8 @@ jobs:
           grep -Eq '(^|/)plymouth/script\.so$' /tmp/archist-initrd-files.txt
           grep -Fxq 'usr/share/plymouth/themes/archist/archist.plymouth' /tmp/archist-initrd-files.txt
           grep -Fxq 'usr/share/plymouth/themes/archist/archist.script' /tmp/archist-initrd-files.txt
+          grep -Fxq 'etc/plymouth/plymouthd.conf' /tmp/archist-initrd-files.txt
+          grep -Fxq 'usr/share/plymouth/themes/default.plymouth' /tmp/archist-initrd-files.txt
           for frame in $(seq -w 1 20); do
             grep -Fxq "usr/share/plymouth/themes/archist/frame_${frame}.png" /tmp/archist-initrd-files.txt
           done

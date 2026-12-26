@@ -443,6 +443,10 @@ class ArchistLivePersistenceTests(unittest.TestCase):
         self.assertIn('append .*boot=live', hook)
         self.assertIn('linux[[:space:]].*boot=live', hook)
         self.assertIn('persistence', hook)
+        self.assertIn('splash', hook)
+        self.assertIn('quiet', hook)
+        self.assertIn('^[[:space:]]*linux[[:space:]].*boot=live', hook)
+        self.assertIn('^[[:space:]]*append .*boot=live', hook)
         self.assertIn('Keep generated kernel/initrd paths', hook)
 
     def test_live_usb_persistence_guide_documents_volume_label_and_union(self):
