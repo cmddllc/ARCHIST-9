@@ -61,6 +61,19 @@ def inspect_deb_package(path, runner=subprocess.run):
 
 
 
+def build_update_command(method, package, flatpak_id, pkexec="pkexec", flatpak="flatpak"):
+    """Build a shell-free update command for a trusted catalogue entry."""
+    if method == "apt":
+        if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", package):
+            raise ValueError("Invalid APT package name.")
+        return [pkexec, "apt-get", "install", "--only-upgrade", "-y", package]
+    if method == "flatpak":
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", flatpak_id):
+            raise ValueError("Invalid Flatpak application ID.")
+        return [flatpak, "update", "--user", "-y", flatpak_id]
+    raise ValueError("Unsupported package manager.")
+
+
 class Store:
     def __init__(self, root):
         self.root = root
@@ -152,6 +165,8 @@ class Store:
         tk.Label(footer, textvariable=self.status, bg=BG, fg=MUTED,
                  font=("Noto Sans", 9)).pack(side="left", fill="x", expand=True)
         buttons = (("Refresh", self.refresh_installed, "#34445c"),
+                   ("Update APT", lambda: self.update("apt"), "#087f75"),
+                   ("Update Flatpak", lambda: self.update("flatpak"), "#087f75"),
                    ("Install APT", lambda: self.install("apt"), ACCENT),
                    ("Install Flatpak", lambda: self.install("flatpak"), "#087f75"),
                    ("Remove APT", lambda: self.remove("apt"), "#8c4b54"),
@@ -351,6 +366,58 @@ class Store:
                                          parent=self.root)
                 self.refresh_installed()
             self.root.after(0, finish)
+        threading.Thread(target=worker, daemon=True).start()
+
+
+    def update(self, method):
+        if self.busy:
+            return
+        if not self.selected:
+            messagebox.showinfo("ARCHIST Store", "Select an application first.", parent=self.root)
+            return
+        row = next(item for item in CATALOG if item[0] == self.selected)
+        name, _group, apt, flatpak_id = row
+        installed = apt in self.installed_apt if method == "apt" else flatpak_id in self.installed_flatpak
+        if not installed:
+            messagebox.showinfo("ARCHIST Store", name + " is not installed using " + method.upper() + ".",
+                                parent=self.root)
+            return
+        if method == "apt" and not shutil.which("pkexec"):
+            messagebox.showerror("Unavailable", "pkexec is required for administrator approval.",
+                                 parent=self.root)
+            return
+        if method == "flatpak" and not shutil.which("flatpak"):
+            messagebox.showerror("Unavailable", "Flatpak is not installed.", parent=self.root)
+            return
+        try:
+            command = build_update_command(method, apt, flatpak_id)
+        except ValueError as exc:
+            messagebox.showerror("Update unavailable", str(exc), parent=self.root)
+            return
+        if not messagebox.askyesno(
+                "Confirm update",
+                "Update " + name + " using " + method.upper() + "?\\n\\n"
+                "The package manager may download files and change installed application files.",
+                parent=self.root):
+            return
+        self.set_busy(True, "Updating " + name + "…")
+
+        def worker():
+            try:
+                result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, timeout=3600)
+                ok, detail = result.returncode == 0, result.stdout[-2200:]
+            except Exception as exc:
+                ok, detail = False, str(exc)
+
+            def finish():
+                self.set_busy(False, ("Updated: " if ok else "Update failed: ") + name)
+                if not ok:
+                    messagebox.showerror("ARCHIST Store", detail or "Package manager update failed.",
+                                         parent=self.root)
+                self.refresh_installed()
+            self.root.after(0, finish)
+
         threading.Thread(target=worker, daemon=True).start()
 
     def install(self, method):

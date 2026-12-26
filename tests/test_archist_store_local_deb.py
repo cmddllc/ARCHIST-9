@@ -78,5 +78,42 @@ class LocalDebTests(unittest.TestCase):
         self.assertIn("threading.Thread(target=worker, daemon=True).start()", source)
 
 
+
+
+class StoreUpdateCommandTests(unittest.TestCase):
+    def setUp(self):
+        tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+        nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.name == "build_update_command"]
+        namespace = {"re": re}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])),
+                     str(SOURCE), "exec"), namespace)
+        self.build = namespace["build_update_command"]
+
+    def test_apt_update_requires_authorized_only_upgrade(self):
+        self.assertEqual(self.build("apt", "firefox-esr", "org.mozilla.firefox"),
+                         ["pkexec", "apt-get", "install", "--only-upgrade", "-y", "firefox-esr"])
+
+    def test_flatpak_update_is_user_scoped_and_shell_free(self):
+        self.assertEqual(self.build("flatpak", "firefox-esr", "org.mozilla.firefox"),
+                         ["flatpak", "update", "--user", "-y", "org.mozilla.firefox"])
+
+    def test_rejects_invalid_package_and_unsupported_method(self):
+        with self.assertRaises(ValueError):
+            self.build("apt", "bad;package", "org.example.App")
+        with self.assertRaises(ValueError):
+            self.build("flatpak", "package", "bad app")
+        with self.assertRaises(ValueError):
+            self.build("other", "package", "org.example.App")
+
+    def test_store_exposes_confirmed_update_actions(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('"Update APT"', source)
+        self.assertIn('"Update Flatpak"', source)
+        self.assertIn("def update(self, method):", source)
+        self.assertIn("messagebox.askyesno(", source)
+        self.assertIn("threading.Thread(target=worker, daemon=True).start()", source)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
