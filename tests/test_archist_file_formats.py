@@ -11,10 +11,10 @@ SOURCE = Path(__file__).resolve().parents[1] / "os/config/includes.chroot/usr/lo
 def load_helpers():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    wanted = {"quick_access_locations", "detect_mime_type", "format_type_label", "build_open_command"}
+    wanted = {"quick_access_locations", "detect_mime_type", "format_type_label", "build_open_command", "archive_preview_entries"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
     namespace = {
-        "Path": Path, "mimetypes": mimetypes, "subprocess": subprocess,
+        "Path": Path, "mimetypes": mimetypes, "subprocess": subprocess, "zipfile": __import__("zipfile"), "tarfile": __import__("tarfile"),
         "MIME_LABELS": {
             "application/pdf": "PDF document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word document",
@@ -72,6 +72,53 @@ class FileFormatTests(unittest.TestCase):
         command = self.helpers["build_open_command"](item)
         self.assertEqual(command, ["/usr/bin/xdg-open", str(item.resolve())])
         self.assertEqual(len(command), 2)
+
+
+    def test_lists_zip_contents_without_extracting(self):
+        import zipfile
+        item = self.root / "sample.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            archive.writestr("docs/readme.txt", "hello")
+            archive.writestr("images/", "")
+        result = self.helpers["archive_preview_entries"](item)
+        self.assertEqual(result["format"], "ZIP")
+        self.assertEqual([row[0] for row in result["entries"]], ["docs/readme.txt", "images/"])
+        self.assertFalse(result["truncated"])
+        self.assertFalse((self.root / "docs").exists())
+
+    def test_lists_tar_gzip_contents_without_extracting(self):
+        import tarfile
+        import io
+        item = self.root / "sample.tar.gz"
+        payload = b"ARCHIST"
+        info = tarfile.TarInfo("notes/readme.txt")
+        info.size = len(payload)
+        with tarfile.open(item, "w:gz") as archive:
+            archive.addfile(info, io.BytesIO(payload))
+        result = self.helpers["archive_preview_entries"](item)
+        self.assertEqual(result["format"], "TAR")
+        self.assertEqual(result["entries"][0], ("notes/readme.txt", len(payload), False))
+        self.assertFalse((self.root / "notes").exists())
+
+    def test_archive_preview_caps_displayed_entries(self):
+        import zipfile
+        item = self.root / "many.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            for index in range(8):
+                archive.writestr(f"item-{index}.txt", "x")
+        result = self.helpers["archive_preview_entries"](item, max_entries=3)
+        self.assertEqual(len(result["entries"]), 3)
+        self.assertEqual(result["total"], 8)
+        self.assertTrue(result["truncated"])
+
+    def test_archive_preview_rejects_symlinks_and_non_archives(self):
+        item = self.root / "ordinary.txt"
+        item.write_text("not an archive")
+        self.assertIsNone(self.helpers["archive_preview_entries"](item))
+        link = self.root / "linked.zip"
+        link.symlink_to(item)
+        with self.assertRaises(ValueError):
+            self.helpers["archive_preview_entries"](link)
 
     def test_desktop_apps_cover_common_document_media_and_image_workflows(self):
         packages = (Path(__file__).resolve().parents[1] / "os/config/package-lists/archist.list.chroot").read_text(encoding="utf-8")
