@@ -6,7 +6,7 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 
 - Debian 13 amd64 live ISO with KDE Plasma, SDDM, NetworkManager and common desktop applications.
 - ARCHIST branding, wallpaper, welcome guide, searchable Start Menu alpha and compatibility status utility.
-- Plymouth ARCHIST splash theme configured for boot and shutdown/restart transitions.
+- Animated ARCHIST Plymouth boot/shutdown theme using the complete 20-frame 16:9 artwork sequence, with encrypted-volume password and question prompt callbacks.
 - Calamares graphical installer package with ARCHIST branding overlay.
 - APT and Flatpak/Flathub software installation through KDE Discover; ARCHIST Store also supports confirmed installation of local amd64/architecture-independent `.deb` packages through APT.
 - Wine 64-bit and 32-bit runtime foundations, plus DOSBox for legacy DOS programs.

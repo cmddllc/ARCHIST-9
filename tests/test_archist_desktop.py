@@ -395,11 +395,13 @@ class ArchistTaskbarBrandingTests(unittest.TestCase):
 
 
 class ArchistBootSplashTests(unittest.TestCase):
-    def test_plymouth_theme_uses_archist_two_step_loading(self):
+    def test_plymouth_theme_uses_archist_script_animation(self):
         theme = (ROOT / "os/config/includes.chroot/usr/share/plymouth/themes/archist/archist.plymouth").read_text(encoding="utf-8")
-        self.assertIn("ModuleName=two-step", theme)
-        self.assertIn("BackgroundStartColor=0x071426", theme)
-        self.assertIn("ProgressBarForegroundColor=0x1688e8", theme)
+        script = (ROOT / "os/config/includes.chroot/usr/share/plymouth/themes/archist/archist.script").read_text(encoding="utf-8")
+        self.assertIn("ModuleName=script", theme)
+        self.assertIn("ScriptFile=/usr/share/plymouth/themes/archist/archist.script", theme)
+        self.assertIn("Window.SetBackgroundTopColor(0.027, 0.078, 0.145)", script)
+        self.assertIn("Plymouth.SetRefreshFunction(refresh_callback)", script)
 
     def test_build_hook_generates_logo_and_loading_assets(self):
         hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")
