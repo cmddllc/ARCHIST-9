@@ -21,6 +21,19 @@ def run(args, timeout=60):
         return str(exc)
 
 
+def build_firewall_commands(action, pkexec="pkexec", ufw="ufw"):
+    """Return fixed, shell-free UFW commands for an explicitly chosen action."""
+    if not isinstance(pkexec, str) or not pkexec or not isinstance(ufw, str) or not ufw:
+        raise ValueError("Firewall command paths must be non-empty strings.")
+    if action == "enable":
+        return ([pkexec, ufw, "default", "deny", "incoming"],
+                [pkexec, ufw, "default", "allow", "outgoing"],
+                [pkexec, ufw, "--force", "enable"])
+    if action == "disable":
+        return ([pkexec, ufw, "--force", "disable"],)
+    raise ValueError("Unsupported firewall action.")
+
+
 def build_scan_command(target, scanner="/usr/bin/clamscan"):
     """Build a shell-free, read-only ClamAV scan command for an existing path."""
     target = Path(target).expanduser().resolve(strict=True)
@@ -132,18 +145,28 @@ class SecurityCenter:
         self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
                               font=("DejaVu Sans Mono", 9), padx=12, pady=10)
         self.output.pack(fill="both", expand=True, padx=24, pady=8)
-        self.output.insert("end", "FIREWALL\n" + run(["ufw", "status", "verbose"]) +
-                           "\n\nSYSTEM AUDIT\n" + run(["uname", "-srmo"]) +
-                           "\n" + run(["df", "-h", "/"]) +
-                           "\n\nPACKAGE AUDIT\n" + run(["dpkg", "--audit"]))
-        self.output.configure(state="disabled")
+        self.refresh_status()
+
         bar = tk.Frame(root, bg=BG)
         bar.pack(fill="x", padx=20, pady=16)
-        actions = (("Scan for Malware", self.scan), ("Enable Firewall", self.firewall), ("Back Up Home", self.backup),
-                   ("Restore Backup", self.restore), ("Recovery Guidance", self.recovery))
+        actions = (("Refresh Status", self.refresh_status), ("Scan for Malware", self.scan),
+                   ("Enable Firewall", lambda: self.firewall("enable")),
+                   ("Disable Firewall", lambda: self.firewall("disable")),
+                   ("Back Up Home", self.backup), ("Restore Backup", self.restore),
+                   ("Recovery Guidance", self.recovery))
         for label, action in actions:
             tk.Button(bar, text=label, command=action, bg="#263449", fg="white",
                       relief="flat", padx=10, pady=9).pack(side="left", padx=4)
+
+    def refresh_status(self):
+        report = ("FIREWALL STATUS\n" + run(["ufw", "status", "verbose"]) +
+                  "\n\nSYSTEM AUDIT\n" + run(["uname", "-srmo"]) +
+                  "\n" + run(["df", "-h", "/"]) +
+                  "\n\nPACKAGE AUDIT\n" + run(["dpkg", "--audit"]))
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        self.output.insert("end", report)
+        self.output.configure(state="disabled")
 
     def scan(self):
         scanner = shutil.which("clamscan")
@@ -173,28 +196,44 @@ class SecurityCenter:
         except (OSError, ValueError) as exc:
             messagebox.showerror("Could not start scan", str(exc), parent=self.root)
 
-    def firewall(self):
+    def firewall(self, action="enable"):
         if not shutil.which("pkexec"):
             messagebox.showerror("Unavailable", "PolicyKit (pkexec) is not installed.", parent=self.root)
             return
-        if not messagebox.askyesno("Enable firewall",
-                "Set UFW to deny incoming and allow outgoing connections, then enable it? "
-                "This may affect services reachable from this computer.", parent=self.root):
+        if not shutil.which("ufw"):
+            messagebox.showerror("Unavailable", "UFW is not installed.", parent=self.root)
             return
-        commands = (["pkexec", "ufw", "default", "deny", "incoming"],
-                    ["pkexec", "ufw", "default", "allow", "outgoing"],
-                    ["pkexec", "ufw", "--force", "enable"])
-        results = []
-        for command in commands:
-            result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, timeout=120)
-            results.append(result.stdout.strip())
-            if result.returncode:
-                messagebox.showerror("Firewall setup stopped",
-                    "\n".join(results) + "\n\nA command failed; later firewall steps were not run.",
-                    parent=self.root)
-                return
-        messagebox.showinfo("Firewall", "\n".join(results), parent=self.root)
+        if action == "enable":
+            title = "Enable firewall"
+            warning = ("Set UFW to deny incoming and allow outgoing connections, then enable it? "
+                       "This may affect services reachable from this computer.")
+        elif action == "disable":
+            title = "Disable firewall"
+            warning = ("Turn off UFW protection? Incoming connections may become reachable "
+                       "depending on your network and other security controls.")
+        else:
+            messagebox.showerror("Firewall", "Unsupported firewall action.", parent=self.root)
+            return
+        if not messagebox.askyesno(title, warning, icon="warning", parent=self.root):
+            return
+        try:
+            commands = build_firewall_commands(action)
+            results = []
+            for command in commands:
+                result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, timeout=120)
+                results.append(result.stdout.strip() or ("Exit code: " + str(result.returncode)))
+                if result.returncode:
+                    self.refresh_status()
+                    messagebox.showerror("Firewall operation stopped",
+                        "\n".join(results) + "\n\nA command failed; later steps were not run.",
+                        parent=self.root)
+                    return
+            self.refresh_status()
+            messagebox.showinfo("Firewall", "\n".join(results), parent=self.root)
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            self.refresh_status()
+            messagebox.showerror("Firewall operation failed", str(exc), parent=self.root)
 
     def backup(self):
         dest = filedialog.asksaveasfilename(parent=self.root, defaultextension=".tar.gz",
