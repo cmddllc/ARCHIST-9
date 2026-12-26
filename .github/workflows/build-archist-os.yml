@@ -97,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y xorriso squashfs-tools
+          sudo apt-get install -y xorriso squashfs-tools initramfs-tools-core
           sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /live/filesystem.squashfs /tmp/archist-filesystem.squashfs
           test -s /tmp/archist-filesystem.squashfs
           unsquashfs -cat /tmp/archist-filesystem.squashfs etc/os-release | tee /tmp/archist-os-release
@@ -132,6 +132,19 @@ jobs:
           assert_installed_package mesa-utils
           assert_installed_package mesa-vulkan-drivers
           echo "ARCHIST identity, desktop components and ClamAV packages are present in the ISO."
+          # Plymouth runs before the live SquashFS root is mounted, so verify that
+          # its script plugin, theme script and every animation frame are embedded
+          # in the initramfs as well as the main filesystem.
+          sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /live/initrd.img /tmp/archist-initrd.img
+          test -s /tmp/archist-initrd.img
+          lsinitramfs /tmp/archist-initrd.img > /tmp/archist-initrd-files.txt
+          grep -Eq '(^|/)plymouth/script\.so$' /tmp/archist-initrd-files.txt
+          grep -Fxq 'usr/share/plymouth/themes/archist/archist.plymouth' /tmp/archist-initrd-files.txt
+          grep -Fxq 'usr/share/plymouth/themes/archist/archist.script' /tmp/archist-initrd-files.txt
+          for frame in $(seq -w 1 20); do
+            grep -Fxq "usr/share/plymouth/themes/archist/frame_${frame}.png" /tmp/archist-initrd-files.txt
+          done
+          echo "Plymouth script plugin, theme and all 20 animation frames are embedded in the live initramfs."
 
       - name: BIOS and UEFI QEMU boot smoke tests
         run: |
