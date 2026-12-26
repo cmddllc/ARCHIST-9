@@ -159,10 +159,10 @@ class SecurityCenter:
                       relief="flat", padx=10, pady=9).pack(side="left", padx=4)
 
     def refresh_status(self):
-        report = ("FIREWALL STATUS\\n" + run(["ufw", "status", "verbose"]) +
-                  "\\n\\nSYSTEM AUDIT\\n" + run(["uname", "-srmo"]) +
-                  "\\n" + run(["df", "-h", "/"]) +
-                  "\\n\\nPACKAGE AUDIT\\n" + run(["dpkg", "--audit"]))
+        report = ("FIREWALL STATUS\n" + run(["ufw", "status", "verbose"]) +
+                  "\n\nSYSTEM AUDIT\n" + run(["uname", "-srmo"]) +
+                  "\n" + run(["df", "-h", "/"]) +
+                  "\n\nPACKAGE AUDIT\n" + run(["dpkg", "--audit"]))
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
         self.output.insert("end", report)
@@ -226,11 +226,11 @@ class SecurityCenter:
                 if result.returncode:
                     self.refresh_status()
                     messagebox.showerror("Firewall operation stopped",
-                        "\\n".join(results) + "\\n\\nA command failed; later steps were not run.",
+                        "\n".join(results) + "\n\nA command failed; later steps were not run.",
                         parent=self.root)
                     return
             self.refresh_status()
-            messagebox.showinfo("Firewall", "\\n".join(results), parent=self.root)
+            messagebox.showinfo("Firewall", "\n".join(results), parent=self.root)
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
             self.refresh_status()
             messagebox.showerror("Firewall operation failed", str(exc), parent=self.root)
