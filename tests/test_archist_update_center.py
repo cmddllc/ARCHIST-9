@@ -68,7 +68,7 @@ class UpdateRecoveryTests(unittest.TestCase):
         manifest = self.root / "point.json"
         manifest.write_text(json.dumps({"format": 1, "system": "ARCHIST OS", "packages": {"bash": "5.2.37", "libc6:amd64": "2.41"}}))
         command = self.helpers["build_rollback_command"](manifest, "/usr/bin/apt-get")
-        self.assertEqual(command[:4], ["/usr/bin/apt-get", "--simulate", "--no-remove", "install"])
+        self.assertEqual(command[:5], ["/usr/bin/apt-get", "--simulate", "--no-remove", "--allow-downgrades", "install"])
         self.assertIn("bash=5.2.37", command)
         self.assertIn("libc6:amd64=2.41", command)
 
