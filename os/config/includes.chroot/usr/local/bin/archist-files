@@ -115,8 +115,6 @@ def archive_preview_entries(path, max_entries=500):
                     total += 1
                     if len(rows) < max_entries:
                         rows.append((member.name, member.size, member.isdir()))
-                    elif total > max_entries:
-                        break
             return {"format": "TAR", "entries": rows, "total": total,
                     "truncated": total > max_entries}
     except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, RuntimeError) as exc:
