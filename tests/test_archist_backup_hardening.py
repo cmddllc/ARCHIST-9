@@ -21,6 +21,18 @@ def load_firewall_commands():
     return namespace["build_firewall_commands"]
 
 
+def load_backup_helpers():
+    import ast
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    names = {"create_home_backup", "recovery_guidance_text"}
+    helpers = [node for node in tree.body
+               if isinstance(node, ast.FunctionDef) and node.name in names]
+    module = ast.Module(body=helpers, type_ignores=[])
+    namespace = {"Path": Path, "HOME": Path.home(), "tarfile": tarfile}
+    exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
+    return namespace
+
+
 def load_restore_archive():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
@@ -31,6 +43,48 @@ def load_restore_archive():
                  "tarfile": tarfile, "shutil": shutil}
     exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
     return namespace["restore_archive"]
+
+
+class BackupCreationHardeningTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.helpers = load_backup_helpers()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_backup_creates_archive_and_keeps_existing_destination_unchanged(self):
+        (self.home / "note.txt").write_text("ARCHIST", encoding="utf-8")
+        destination = self.root / "backup.tar.gz"
+        created = self.helpers["create_home_backup"](destination, self.home)
+        self.assertEqual(created, destination)
+        with tarfile.open(destination, "r:gz") as archive:
+            self.assertEqual(archive.extractfile("home/note.txt").read(), b"ARCHIST")
+        with self.assertRaisesRegex(FileExistsError, "already exists"):
+            self.helpers["create_home_backup"](destination, self.home)
+        self.assertEqual(tarfile.open(destination, "r:gz").getnames(), ["home", "home/note.txt"])
+
+    def test_backup_rejects_symlink_destination_without_touching_target(self):
+        target = self.root / "important.txt"
+        target.write_text("keep", encoding="utf-8")
+        link = self.root / "backup.tar.gz"
+        link.symlink_to(target)
+        with self.assertRaisesRegex(FileExistsError, "already exists"):
+            self.helpers["create_home_backup"](link, self.home)
+        self.assertEqual(target.read_text(encoding="utf-8"), "keep")
+
+    def test_backup_rejects_missing_destination_folder(self):
+        with self.assertRaises(FileNotFoundError):
+            self.helpers["create_home_backup"](self.root / "missing" / "backup.tar.gz", self.home)
+
+    def test_recovery_guidance_distinguishes_package_rollback_from_full_snapshot(self):
+        guidance = self.helpers["recovery_guidance_text"]()
+        self.assertIn("preview an APT rollback", guidance)
+        self.assertIn("not a full-disk snapshot", guidance)
+        self.assertIn("personal files/settings are not restored", guidance)
 
 
 class BackupRestoreHardeningTests(unittest.TestCase):

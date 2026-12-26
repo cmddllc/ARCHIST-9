@@ -44,6 +44,56 @@ def build_scan_command(target, scanner="/usr/bin/clamscan"):
     return [scanner, "--infected", "--recursive", "--cross-fs=no", str(target)]
 
 
+def create_home_backup(destination, home=HOME):
+    """Create a compressed home backup without following links or overwriting files."""
+    destination = Path(destination).expanduser()
+    home = Path(home).expanduser().resolve(strict=True)
+    if not home.is_dir():
+        raise NotADirectoryError(str(home))
+    if destination.is_symlink() or destination.exists():
+        raise FileExistsError("Backup destination already exists; choose a new filename.")
+    if not destination.parent.is_dir():
+        raise FileNotFoundError("Backup destination folder does not exist.")
+
+    excluded = {".cache", "Trash"}
+
+    def keep(member):
+        parts = Path(member.name).parts
+        if any(part in excluded for part in parts):
+            return None
+        if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
+            return None
+        return member
+
+    created = False
+    try:
+        # Exclusive creation closes the check-then-overwrite race and protects old backups.
+        with tarfile.open(destination, "x:gz") as archive:
+            created = True
+            archive.add(str(home), arcname="home", filter=keep)
+    except Exception:
+        if created:
+            try:
+                destination.unlink()
+            except OSError:
+                pass
+        raise
+    return destination
+
+
+def recovery_guidance_text():
+    """Explain the available recovery layers without claiming a full-system snapshot."""
+    return (
+        "ARCHIST provides two separate recovery tools. Security Center backs up "
+        "personal home-folder files and restores only missing files without overwriting "
+        "existing data. Update Center saves installed package-version recovery points, "
+        "can preview an APT rollback, and offers a separately confirmed package downgrade. "
+        "Package rollback is not a full-disk snapshot: old versions must still exist in "
+        "configured repositories or the APT cache, and personal files/settings are not "
+        "restored. Keep an independent backup before system maintenance."
+    )
+
+
 def restore_archive(source, home):
     """Validate an entire home archive before restoring any data."""
     home = Path(home).expanduser().resolve(strict=True)
@@ -153,7 +203,7 @@ class SecurityCenter:
                    ("Enable Firewall", lambda: self.firewall("enable")),
                    ("Disable Firewall", lambda: self.firewall("disable")),
                    ("Back Up Home", self.backup), ("Restore Backup", self.restore),
-                   ("Recovery Guidance", self.recovery))
+                   ("System Recovery & Rollback", self.recovery))
         for label, action in actions:
             tk.Button(bar, text=label, command=action, bg="#263449", fg="white",
                       relief="flat", padx=10, pady=9).pack(side="left", padx=4)
@@ -241,21 +291,12 @@ class SecurityCenter:
             filetypes=[("Compressed backup", "*.tar.gz")])
         if not dest:
             return
-        excluded = {".cache", "Trash"}
-        def keep(member):
-            parts = Path(member.name).parts
-            if any(part in excluded for part in parts):
-                return None
-            if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
-                return None
-            return member
         try:
-            with tarfile.open(dest, "w:gz") as archive:
-                archive.add(str(HOME), arcname="home", filter=keep)
+            created = create_home_backup(dest, HOME)
             messagebox.showinfo("Backup complete",
                 "Personal home-folder backup created. Keep another copy on a separate drive.\n" + dest,
                 parent=self.root)
-        except (OSError, tarfile.TarError) as exc:
+        except (OSError, tarfile.TarError, ValueError) as exc:
             messagebox.showerror("Backup failed", str(exc), parent=self.root)
 
     def restore(self):
@@ -277,10 +318,19 @@ class SecurityCenter:
             messagebox.showerror("Restore failed", str(exc), parent=self.root)
 
     def recovery(self):
-        messagebox.showinfo("Recovery guidance",
-            "ARCHIST Alpha does not yet provide transactional system snapshots or update rollback. "
-            "For a system repair, boot a live USB, inspect disks carefully, back up personal files, "
-            "and use Calamares only when you understand the partition changes.", parent=self.root)
+        if not messagebox.askyesno("System recovery & package rollback",
+                recovery_guidance_text() + "\\n\\nOpen ARCHIST Update Center now?",
+                parent=self.root):
+            return
+        executable = shutil.which("archist-update-center")
+        if not executable:
+            messagebox.showerror("Update Center unavailable",
+                "ARCHIST Update Center is not installed in this session.", parent=self.root)
+            return
+        try:
+            subprocess.Popen([executable], start_new_session=True)
+        except OSError as exc:
+            messagebox.showerror("Could not open Update Center", str(exc), parent=self.root)
 
 
 if __name__ == "__main__":
