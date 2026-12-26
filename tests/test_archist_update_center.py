@@ -15,13 +15,13 @@ SOURCE = Path(__file__).resolve().parents[1] / "os/config/includes.chroot/usr/lo
 def load_helpers():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    wanted = {"build_update_commands", "snapshot_installed_packages", "build_rollback_command"}
+    wanted = {"build_update_commands", "snapshot_installed_packages", "load_recovery_manifest", "build_rollback_command", "build_rollback_apply_command"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
     namespace = {
         "datetime": datetime, "json": json, "os": os, "re": __import__("re"),
         "shutil": shutil, "subprocess": subprocess, "sys": __import__("sys"),
         "tempfile": tempfile, "Path": Path, "SNAPSHOT_DIR": Path("/tmp/archist-test"),
-        "MAX_SNAPSHOTS": 20, "MAX_PACKAGES": 50000,
+        "MAX_SNAPSHOTS": 20, "MAX_PACKAGES": 50000, "MAX_MANIFEST_BYTES": 8 * 1024 * 1024,
         "PACKAGE_RE": __import__("re").compile(r"^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?$"),
         "APT_VERSION_RE": __import__("re").compile(r"^[A-Za-z0-9.+:~_-]+$"),
     }
@@ -66,17 +66,55 @@ class UpdateRecoveryTests(unittest.TestCase):
 
     def test_rollback_preview_is_simulated_and_prevents_removals(self):
         manifest = self.root / "point.json"
-        manifest.write_text(json.dumps({"format": 1, "packages": {"bash": "5.2.37", "libc6:amd64": "2.41"}}))
+        manifest.write_text(json.dumps({"format": 1, "system": "ARCHIST OS", "packages": {"bash": "5.2.37", "libc6:amd64": "2.41"}}))
         command = self.helpers["build_rollback_command"](manifest, "/usr/bin/apt-get")
-        self.assertEqual(command[:4], ["/usr/bin/apt-get", "--simulate", "--no-remove", "install"])
+        self.assertEqual(command[:5], ["/usr/bin/apt-get", "--simulate", "--no-remove", "--allow-downgrades", "install"])
         self.assertIn("bash=5.2.37", command)
         self.assertIn("libc6:amd64=2.41", command)
 
     def test_rollback_preview_rejects_invalid_package_name(self):
         manifest = self.root / "bad.json"
-        manifest.write_text(json.dumps({"format": 1, "packages": {"../../bad": "1.0"}}))
+        manifest.write_text(json.dumps({"format": 1, "system": "ARCHIST OS", "packages": {"../../bad": "1.0"}}))
         with self.assertRaisesRegex(ValueError, "invalid package/version"):
             self.helpers["build_rollback_command"](manifest)
+
+
+    def test_rollback_simulation_includes_downgrades_but_never_removes(self):
+        manifest = self.root / "downgrade.json"
+        manifest.write_text(json.dumps({"format": 1, "system": "ARCHIST OS",
+            "packages": {"bash": "5.1.0"}}))
+        command = self.helpers["build_rollback_command"](manifest)
+        self.assertIn("--allow-downgrades", command)
+        self.assertIn("--no-remove", command)
+        self.assertIn("bash=5.1.0", command)
+
+    def test_apply_rollback_requires_pkexec_and_disallows_removals(self):
+        manifest = self.root / "apply.json"
+        manifest.write_text(json.dumps({"format": 1, "system": "ARCHIST OS",
+            "packages": {"bash": "5.1.0"}}))
+        command = self.helpers["build_rollback_apply_command"](manifest,
+            "/usr/bin/pkexec", "/usr/bin/apt-get")
+        self.assertEqual(command[:6], ["/usr/bin/pkexec", "/usr/bin/apt-get",
+            "--yes", "--no-remove", "--allow-downgrades", "install"])
+        self.assertIn("bash=5.1.0", command)
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            self.helpers["build_rollback_apply_command"](manifest, "")
+
+    def test_rollback_rejects_non_archist_manifest(self):
+        manifest = self.root / "foreign.json"
+        manifest.write_text(json.dumps({"format": 1, "system": "Other OS",
+            "packages": {"bash": "5.2.37"}}))
+        with self.assertRaisesRegex(ValueError, "not a supported ARCHIST"):
+            self.helpers["build_rollback_command"](manifest)
+
+    def test_rollback_rejects_symlink_manifest(self):
+        target = self.root / "target.json"
+        target.write_text(json.dumps({"format": 1, "system": "ARCHIST OS",
+            "packages": {"bash": "5.2.37"}}))
+        link = self.root / "linked.json"
+        link.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "symbolic links"):
+            self.helpers["build_rollback_command"](link)
 
 
 if __name__ == "__main__":

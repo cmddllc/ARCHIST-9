@@ -17,6 +17,7 @@ ARCHIST OS is an open-source, Debian 13 (Trixie) and KDE Plasma based desktop op
 - Driver Center also offers confirmed, administrator-authorized setup bundles for Wi-Fi firmware, Bluetooth, PipeWire/ALSA audio, printers and scanners using only the currently configured APT repositories.
 - ClamAV on-demand malware scanning from ARCHIST Security Center; this is not real-time antivirus and does not automatically delete or quarantine files.
 - Security Center can refresh UFW status and explicitly enable or disable the firewall with PolicyKit confirmation; the UI re-reads status after each operation.
+- Update Center creates private, atomic package-version recovery points before upgrades, previews rollback with APT simulation, and offers a separately confirmed downgrade-capable rollback that never automatically removes packages. Package manifests are not full-disk snapshots; old package versions must remain available in configured repositories or APT cache.
 
 ## Build and download
 
