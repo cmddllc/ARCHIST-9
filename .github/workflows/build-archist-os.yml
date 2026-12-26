@@ -138,49 +138,7 @@ jobs:
           sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /live/initrd.img /tmp/archist-initrd.img
           test -s /tmp/archist-initrd.img
           lsinitramfs /tmp/archist-initrd.img > /tmp/archist-initrd-files.txt
-          grep -Eq '(^|/)plymouth/script\\.so
-
-      - name: BIOS and UEFI QEMU boot smoke tests
-        run: |
-          sudo apt-get install -y qemu-system-x86 ovmf
-          set +e
-          timeout 75s qemu-system-x86_64 -machine q35 -m 4096 -smp 2 \
-            -cdrom ARCHIST-OS-Alpha-amd64.iso -boot d -display none \
-            -serial file:/tmp/archist-bios-serial.log -monitor none -no-reboot -no-shutdown
-          BIOS_RC=$?
-          set -e
-          if [ "$BIOS_RC" -ne 124 ] && [ "$BIOS_RC" -ne 0 ]; then
-            echo "BIOS QEMU exited unexpectedly: $BIOS_RC"
-            exit 1
-          fi
-          OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.fd"
-          test -r "$OVMF_CODE"
-          echo "Using UEFI firmware: $OVMF_CODE"
-          set +e
-          timeout 75s qemu-system-x86_64 -machine q35 -m 4096 -smp 2 \
-            -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
-            -cdrom ARCHIST-OS-Alpha-amd64.iso -boot d \
-            -display none -serial file:/tmp/archist-uefi-serial.log -monitor none \
-            -no-reboot -no-shutdown
-          UEFI_RC=$?
-          set -e
-          if [ "$UEFI_RC" -ne 124 ] && [ "$UEFI_RC" -ne 0 ]; then
-            echo "UEFI QEMU exited unexpectedly: $UEFI_RC"
-            exit 1
-          fi
-          echo "BIOS and UEFI QEMU smoke tests completed without an early QEMU exit."
-
-      - name: Upload ISO artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ARCHIST-OS-Alpha-amd64
-          path: |
-            ARCHIST-OS-Alpha-amd64.iso
-            ARCHIST-OS-Alpha-amd64.iso.sha256
-            el-torito-report.txt
-          if-no-files-found: error
-          retention-days: 14
- /tmp/archist-initrd-files.txt
+          grep -Eq '(^|/)plymouth/script\.so$' /tmp/archist-initrd-files.txt
           grep -Fxq 'usr/share/plymouth/themes/archist/archist.plymouth' /tmp/archist-initrd-files.txt
           grep -Fxq 'usr/share/plymouth/themes/archist/archist.script' /tmp/archist-initrd-files.txt
           for frame in $(seq -w 1 20); do

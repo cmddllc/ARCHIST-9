@@ -40,7 +40,7 @@ class ArchistBootAnimationTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
         self.assertIn("-extract /live/initrd.img /tmp/archist-initrd.img", workflow)
         self.assertIn("lsinitramfs /tmp/archist-initrd.img", workflow)
-        self.assertIn("plymouth/script\\\\.so", workflow)
+        self.assertIn("plymouth/script\\.so", workflow)
         self.assertIn('frame_${frame}.png', workflow)
 
 
