@@ -11,10 +11,10 @@ SOURCE = Path(__file__).resolve().parents[1] / "os/config/includes.chroot/usr/lo
 def load_helpers():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    wanted = {"quick_access_locations", "detect_mime_type", "format_type_label", "build_open_command", "archive_preview_entries"}
+    wanted = {"quick_access_locations", "detect_mime_type", "format_type_label", "build_open_command", "archive_preview_entries", "safe_extract_archive"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
     namespace = {
-        "Path": Path, "mimetypes": mimetypes, "subprocess": subprocess, "zipfile": __import__("zipfile"), "tarfile": __import__("tarfile"),
+        "Path": Path, "PurePosixPath": __import__("pathlib").PurePosixPath, "mimetypes": mimetypes, "subprocess": subprocess, "zipfile": __import__("zipfile"), "tarfile": __import__("tarfile"), "stat": __import__("stat"), "shutil": __import__("shutil"), "tempfile": __import__("tempfile"), "os": __import__("os"),
         "MIME_LABELS": {
             "application/pdf": "PDF document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word document",
@@ -154,6 +154,64 @@ class FileFormatTests(unittest.TestCase):
                       "Pictures", "Music", "Videos", "Trash"):
             with self.subTest(label=label):
                 self.assertIn(label, source)
+
+
+    def test_safe_extracts_zip_into_new_folder_without_overwrite(self):
+        import zipfile
+        item = self.root / "bundle.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            archive.writestr("docs/readme.txt", "ARCHIST")
+            archive.writestr("images/", "")
+        output = self.helpers["safe_extract_archive"](item, self.root)
+        self.assertEqual((output / "docs/readme.txt").read_text(), "ARCHIST")
+        self.assertTrue((output / "images").is_dir())
+        with self.assertRaises(FileExistsError):
+            self.helpers["safe_extract_archive"](item, self.root)
+
+    def test_safe_extract_rejects_zip_path_traversal_and_symlinks(self):
+        import zipfile
+        item = self.root / "unsafe.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            archive.writestr("../escape.txt", "bad")
+        with self.assertRaises(ValueError):
+            self.helpers["safe_extract_archive"](item, self.root)
+        self.assertFalse((self.root.parent / "escape.txt").exists())
+
+    def test_safe_extract_rejects_tar_symlinks(self):
+        import tarfile
+        import io
+        item = self.root / "linked.tar"
+        link = tarfile.TarInfo("link")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "../../outside"
+        with tarfile.open(item, "w") as archive:
+            archive.addfile(link)
+        with self.assertRaises(ValueError):
+            self.helpers["safe_extract_archive"](item, self.root)
+
+    def test_safe_extract_rejects_duplicate_normalized_paths(self):
+        import zipfile
+        item = self.root / "duplicate.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            archive.writestr("folder/../same.txt", "one")
+            archive.writestr("same.txt", "two")
+        with self.assertRaises(ValueError):
+            self.helpers["safe_extract_archive"](item, self.root)
+
+    def test_safe_extract_enforces_entry_and_uncompressed_size_limits(self):
+        import zipfile
+        item = self.root / "large.zip"
+        with zipfile.ZipFile(item, "w") as archive:
+            archive.writestr("one.txt", "12345")
+        with self.assertRaises(ValueError):
+            self.helpers["safe_extract_archive"](item, self.root, max_total_size=4)
+        self.assertFalse((self.root / "large").exists())
+
+    def test_file_manager_exposes_confirmed_background_archive_extraction(self):
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn('("Extract…", self.extract_archive)', source)
+        self.assertIn('messagebox.askyesno("Confirm extraction"', source)
+        self.assertIn("threading.Thread(target=worker, daemon=True).start()", source)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,17 @@
 #!/usr/bin/python3
 """ARCHIST Files — multi-tab graphical file browser with safe trash-first deletion."""
 import mimetypes
+import os
+import stat
+import tempfile
 import shutil
 import subprocess
 import time
 import tarfile
 import zipfile
+import zipfile
 import tkinter as tk
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
@@ -122,6 +126,174 @@ def archive_preview_entries(path, max_entries=500):
     return None
 
 
+def safe_extract_archive(path, destination, max_entries=100000,
+                         max_total_size=10 * 1024 * 1024 * 1024):
+    """Extract ZIP/TAR archives into a new folder after strict path/type preflight."""
+    path = Path(path).expanduser()
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Choose a regular archive file, not a symlink.")
+    path = path.resolve(strict=True)
+    destination = Path(destination).expanduser().resolve(strict=True)
+    if not destination.is_dir():
+        raise NotADirectoryError(str(destination))
+
+    suffixes = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".txz", ".zip", ".tar")
+    lower_name = path.name.lower()
+    folder_name = path.name
+    for suffix in suffixes:
+        if lower_name.endswith(suffix):
+            folder_name = path.name[:-len(suffix)]
+            break
+    folder_name = folder_name.strip(" .") or "extracted"
+    output = destination / folder_name
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"{output.name} already exists. Choose another destination.")
+
+    records = []
+    seen = {}
+    total_size = 0
+
+    def add_record(name, size, is_dir, kind="regular"):
+        nonlocal total_size
+        if not isinstance(name, str) or not name or "\x00" in name or "\\" in name:
+            raise ValueError("Archive contains an invalid path.")
+        pure = PurePosixPath(name)
+        if pure.is_absolute() or any(part in ("", ".", "..") for part in name.split("/")):
+            # A trailing slash is allowed only for directory entries.
+            parts = name.rstrip("/").split("/")
+            if not is_dir or any(part in ("", ".", "..") for part in parts):
+                raise ValueError("Archive contains an unsafe path.")
+            pure = PurePosixPath(*parts)
+        parts = pure.parts
+        if not parts or parts[0].endswith(":") or any(part in ("", ".", "..") for part in parts):
+            raise ValueError("Archive contains an unsafe path.")
+        normalized = "/".join(parts)
+        if normalized in seen:
+            raise ValueError("Archive contains duplicate paths.")
+        if kind not in ("regular", "directory"):
+            raise ValueError("Archive contains links or special files, which are not extracted.")
+        if is_dir:
+            if size not in (0, None):
+                raise ValueError("Archive directory has an unexpected size.")
+            kind = "directory"
+            size = 0
+        elif not isinstance(size, int) or size < 0:
+            raise ValueError("Archive contains an invalid file size.")
+        for index in range(1, len(parts)):
+            parent = "/".join(parts[:index])
+            if seen.get(parent) == "file":
+                raise ValueError("Archive file/directory paths conflict.")
+        if not is_dir and any(existing.startswith(normalized + "/") for existing in seen):
+            raise ValueError("Archive file/directory paths conflict.")
+        seen[normalized] = "directory" if is_dir else "file"
+        total_size += size
+        if total_size > max_total_size:
+            raise ValueError("Archive exceeds the 10 GiB extraction safety limit.")
+        records.append((normalized, size, is_dir, name))
+
+    archive_format = None
+    try:
+        if zipfile.is_zipfile(path):
+            archive_format = "ZIP"
+            with zipfile.ZipFile(path) as archive:
+                infos = archive.infolist()
+                if len(infos) > max_entries:
+                    raise ValueError("Archive exceeds the 100,000 entry safety limit.")
+                for info in infos:
+                    mode = (info.external_attr >> 16) & 0xFFFF
+                    file_type = stat.S_IFMT(mode)
+                    if file_type == stat.S_IFLNK or file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+                        raise ValueError("Archive contains a link or special file.")
+                    if info.flag_bits & 0x1:
+                        raise ValueError("Encrypted ZIP entries are not supported.")
+                    add_record(info.filename, info.file_size, info.is_dir(),
+                               "directory" if info.is_dir() or file_type == stat.S_IFDIR else "regular")
+        elif tarfile.is_tarfile(path):
+            archive_format = "TAR"
+            with tarfile.open(path, mode="r:*") as archive:
+                for member in archive:
+                    if len(records) >= max_entries:
+                        raise ValueError("Archive exceeds the 100,000 entry safety limit.")
+                    if member.isdir():
+                        kind = "directory"
+                    elif member.isfile():
+                        kind = "regular"
+                    else:
+                        kind = "special"
+                    add_record(member.name, member.size, member.isdir(), kind)
+        else:
+            return None
+    except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, RuntimeError) as exc:
+        raise ValueError("The archive could not be read safely: " + str(exc)) from exc
+
+    if shutil.disk_usage(destination).free < total_size + 64 * 1024 * 1024:
+        raise OSError("Not enough free space for extraction (64 MiB reserve required).")
+
+    staging = Path(tempfile.mkdtemp(prefix=".archist-extract-", dir=str(destination)))
+    reserved_output = False
+    try:
+        if archive_format == "ZIP":
+            with zipfile.ZipFile(path) as archive:
+                by_name = {info.filename: info for info in archive.infolist()}
+                for normalized, expected_size, is_dir, original in records:
+                    target = staging.joinpath(*PurePosixPath(normalized).parts)
+                    if is_dir:
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    written = 0
+                    with archive.open(by_name[original], "r") as source, target.open("xb") as output_file:
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > expected_size or written > max_total_size:
+                                raise ValueError("Archive data exceeded its declared size.")
+                            output_file.write(chunk)
+                    if written != expected_size:
+                        raise ValueError("Archive data did not match its declared size.")
+        else:
+            with tarfile.open(path, mode="r:*") as archive:
+                members = {member.name: member for member in archive}
+                for normalized, expected_size, is_dir, original in records:
+                    target = staging.joinpath(*PurePosixPath(normalized).parts)
+                    if is_dir:
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    source = archive.extractfile(members[original])
+                    if source is None:
+                        raise ValueError("Archive file data could not be read.")
+                    written = 0
+                    with source, target.open("xb") as output_file:
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > expected_size or written > max_total_size:
+                                raise ValueError("Archive data exceeded its declared size.")
+                            output_file.write(chunk)
+                    if written != expected_size:
+                        raise ValueError("Archive data did not match its declared size.")
+
+        # Reserve the final name atomically, then replace that empty directory with staging.
+        output.mkdir()
+        reserved_output = True
+        os.rename(staging, output)
+        reserved_output = False
+        return output
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        if reserved_output:
+            try:
+                output.rmdir()
+            except OSError:
+                pass
+        raise
+
+
 class BrowserTab:
     """One independent location, filter, visibility setting and navigation history."""
 
@@ -162,7 +334,7 @@ class BrowserTab:
             ("Home", self.home), ("Refresh", self.refresh),
             ("New Folder", self.mkdir), ("Copy", self.copy),
             ("Move", self.move), ("Rename", self.rename),
-            ("Trash", self.trash), ("Preview", self.preview), ("Open", self.open_selected),
+            ("Trash", self.trash), ("Preview", self.preview), ("Extract…", self.extract_archive), ("Open", self.open_selected),
         ]
         for label, action in actions:
             tk.Button(toolbar, text=label, command=action, bg=CARD, fg=FG,
@@ -371,6 +543,49 @@ class BrowserTab:
         except (OSError, UnicodeError, tk.TclError, ValueError) as exc:
             window.destroy()
             messagebox.showinfo("Preview unavailable", str(exc), parent=self.root)
+
+
+    def extract_archive(self):
+        item = self.selected()
+        if not item:
+            return
+        try:
+            archive = archive_preview_entries(item)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Archive unavailable", str(exc), parent=self.root)
+            return
+        if archive is None:
+            messagebox.showinfo("Extract archive", "Select a supported ZIP or TAR archive.", parent=self.root)
+            return
+        destination = filedialog.askdirectory(title="Extract into folder", parent=self.root)
+        if not destination:
+            return
+        if not messagebox.askyesno(
+                "Confirm extraction",
+                f"Extract {item.name} into a new folder in:\\n{destination}\\n\\n"
+                "Unsafe paths, links, special files, duplicate paths and existing output folders are rejected.",
+                parent=self.root):
+            return
+        self.status.set("Extracting " + item.name + " safely…")
+
+        def worker():
+            try:
+                output = safe_extract_archive(item, destination)
+                ok, detail = True, str(output)
+            except Exception as exc:
+                ok, detail = False, str(exc)
+
+            def finish():
+                self.refresh()
+                if ok:
+                    messagebox.showinfo("Extraction complete", "Files extracted to:\\n" + detail,
+                                        parent=self.root)
+                else:
+                    messagebox.showerror("Extraction failed", detail, parent=self.root)
+            self.root.after(0, finish)
+
+        import threading
+        threading.Thread(target=worker, daemon=True).start()
 
     @staticmethod
     def valid_name(name):
