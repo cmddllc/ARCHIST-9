@@ -205,8 +205,8 @@ class Store:
             return
         self.detail_name.configure(text=row[0])
         self.detail_category.configure(text="Category: " + row[1])
-        self.detail_apt.configure(text="APT package\\n" + row[2])
-        self.detail_flatpak.configure(text="Flatpak ID\\n" + row[3])
+        self.detail_apt.configure(text="APT package\n" + row[2])
+        self.detail_flatpak.configure(text="Flatpak ID\n" + row[3])
         self.detail_installed.configure(text="Installed via: " + self.installed_label(row))
 
     def on_select(self, _event=None):
@@ -396,7 +396,7 @@ class Store:
             return
         if not messagebox.askyesno(
                 "Confirm update",
-                "Update " + name + " using " + method.upper() + "?\\n\\n"
+                "Update " + name + " using " + method.upper() + "?\n\n"
                 "The package manager may download files and change installed application files.",
                 parent=self.root):
             return
