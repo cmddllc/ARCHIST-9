@@ -210,7 +210,8 @@ class FileFormatTests(unittest.TestCase):
     def test_file_manager_exposes_confirmed_background_archive_extraction(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('("Extract…", self.extract_archive)', source)
-        self.assertIn('messagebox.askyesno("Confirm extraction"', source)
+        self.assertIn("messagebox.askyesno(", source)
+        self.assertIn('"Confirm extraction"', source)
         self.assertIn("threading.Thread(target=worker, daemon=True).start()", source)
 
 

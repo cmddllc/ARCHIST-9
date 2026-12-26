@@ -9,7 +9,6 @@ import subprocess
 import time
 import tarfile
 import zipfile
-import zipfile
 import tkinter as tk
 from pathlib import Path, PurePosixPath
 from tkinter import filedialog, messagebox, simpledialog, ttk
