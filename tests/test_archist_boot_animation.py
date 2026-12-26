@@ -36,6 +36,13 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn("Plymouth.SetDisplayQuestionFunction", script)
         self.assertIn("Plymouth.SetDisplayNormalFunction", script)
 
+    def test_iso_workflow_checks_plymouth_theme_inside_initramfs(self):
+        workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
+        self.assertIn("-extract /live/initrd.img /tmp/archist-initrd.img", workflow)
+        self.assertIn("lsinitramfs /tmp/archist-initrd.img", workflow)
+        self.assertIn("plymouth/script\\\\.so", workflow)
+        self.assertIn('frame_${frame}.png', workflow)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
