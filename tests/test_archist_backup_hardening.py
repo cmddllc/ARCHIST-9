@@ -10,6 +10,17 @@ from unittest.mock import patch
 SOURCE = Path(__file__).resolve().parents[1] / "os/config/includes.chroot/usr/local/bin/archist-security-center"
 
 
+def load_firewall_commands():
+    import ast
+    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
+    helper = next(node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name == "build_firewall_commands")
+    module = ast.Module(body=[helper], type_ignores=[])
+    namespace = {}
+    exec(compile(ast.fix_missing_locations(module), str(SOURCE), "exec"), namespace)
+    return namespace["build_firewall_commands"]
+
+
 def load_restore_archive():
     import ast
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
@@ -88,6 +99,30 @@ class BackupRestoreHardeningTests(unittest.TestCase):
         ])
         self.assertEqual(self.restore(self.archive_path, self.home), (1, 0))
         self.assertEqual((self.home / "Documents/note.txt").read_text(), "ARCHIST")
+
+
+class FirewallCommandTests(unittest.TestCase):
+    def test_enable_uses_safe_default_policy_and_enable_sequence(self):
+        self.assertEqual(load_firewall_commands()("enable"), (
+            ["pkexec", "ufw", "default", "deny", "incoming"],
+            ["pkexec", "ufw", "default", "allow", "outgoing"],
+            ["pkexec", "ufw", "--force", "enable"],
+        ))
+
+    def test_disable_is_one_explicit_ufw_command(self):
+        self.assertEqual(load_firewall_commands()("disable"),
+                         (["pkexec", "ufw", "--force", "disable"],))
+
+    def test_custom_executable_paths_are_passed_as_arguments(self):
+        commands = load_firewall_commands()("disable", "/usr/bin/pkexec", "/usr/sbin/ufw")
+        self.assertEqual(commands[0], ["/usr/bin/pkexec", "/usr/sbin/ufw", "--force", "disable"])
+
+    def test_unsupported_action_and_empty_paths_are_rejected(self):
+        helper = load_firewall_commands()
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            helper("reset")
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            helper("enable", "")
 
 
 if __name__ == "__main__":
