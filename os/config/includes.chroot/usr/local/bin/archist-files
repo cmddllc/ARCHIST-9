@@ -515,12 +515,12 @@ class BrowserTab:
                 view = tk.Text(window, bg=PANEL, fg=FG, wrap="none", relief="flat",
                                font=("DejaVu Sans Mono", 9))
                 view.pack(fill="both", expand=True, padx=12, pady=12)
-                view.insert("end", f"{archive['format']} archive — {archive['total']} entries\\n\\n")
+                view.insert("end", f"{archive['format']} archive — {archive['total']} entries\n\n")
                 for name, size, is_dir in archive["entries"]:
                     view.insert("end", ("[Folder] " if is_dir else "[File]   ")
-                                + name + ("" if is_dir else f"    {self.human_size(size)}") + "\\n")
+                                + name + ("" if is_dir else f"    {self.human_size(size)}") + "\n")
                 if archive["truncated"]:
-                    view.insert("end", f"\\nPreview limited to first {len(archive['entries'])} entries.")
+                    view.insert("end", f"\nPreview limited to first {len(archive['entries'])} entries.")
                 view.configure(state="disabled")
                 return
             if item.stat().st_size > 2 * 1024 * 1024:
@@ -561,7 +561,7 @@ class BrowserTab:
             return
         if not messagebox.askyesno(
                 "Confirm extraction",
-                f"Extract {item.name} into a new folder in:\\n{destination}\\n\\n"
+                f"Extract {item.name} into a new folder in:\n{destination}\n\n"
                 "Unsafe paths, links, special files, duplicate paths and existing output folders are rejected.",
                 parent=self.root):
             return
@@ -577,7 +577,7 @@ class BrowserTab:
             def finish():
                 self.refresh()
                 if ok:
-                    messagebox.showinfo("Extraction complete", "Files extracted to:\\n" + detail,
+                    messagebox.showinfo("Extraction complete", "Files extracted to:\n" + detail,
                                         parent=self.root)
                 else:
                     messagebox.showerror("Extraction failed", detail, parent=self.root)
