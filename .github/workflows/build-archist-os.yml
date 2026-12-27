@@ -146,7 +146,7 @@ jobs:
               return 1
             fi
           }
-          if ! grep -Eq '(^|/)plymouth/script\\.so$' /tmp/archist-initrd-files.txt; then
+          if ! grep -Eq '(^|/)plymouth/script\.so$' /tmp/archist-initrd-files.txt; then
             echo "::error::Plymouth script.so plugin is missing from initramfs."
             exit 1
           fi
