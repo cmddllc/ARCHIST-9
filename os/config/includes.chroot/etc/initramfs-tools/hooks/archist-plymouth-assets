@@ -33,7 +33,7 @@ for number in $(seq -w 1 20); do
     copy_file config "$theme_dir/frame_${number}.png"
 done
 
-# Copy the selected-theme pointer as a regular file where possible.
-if [ -f /usr/share/plymouth/themes/default.plymouth ]; then
-    copy_file config /usr/share/plymouth/themes/default.plymouth
-fi
+# Force the initramfs default theme to ARCHIST. Debian's default.plymouth
+# may otherwise resolve to the generic spinner even when ARCHIST files exist.
+mkdir -p "$DESTDIR/usr/share/plymouth/themes"
+ln -sfn archist/archist.plymouth "$DESTDIR/usr/share/plymouth/themes/default.plymouth"
