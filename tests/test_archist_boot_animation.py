@@ -42,8 +42,8 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn("copy_exec", hook)
         self.assertIn("plymouth/script.so", hook)
         self.assertIn("copy_file config /etc/plymouth/plymouthd.conf", hook)
-        self.assertIn('copy_file config "$theme_dir/archist.script"', hook)
-        self.assertIn('copy_file config "$theme_dir/frame_${number}.png"', hook)
+        self.assertIn('copy_file config "$theme_dir/$file"', hook)
+        self.assertIn('copy_file config "$theme_dir/frame_$frame.png"', hook)
 
     def test_iso_workflow_checks_plymouth_theme_inside_initramfs(self):
         workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")
