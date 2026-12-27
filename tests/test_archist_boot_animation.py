@@ -7,6 +7,7 @@ THEME_DIR = ROOT / "os/config/includes.chroot/usr/share/plymouth/themes/archist"
 THEME_FILE = THEME_DIR / "archist.plymouth"
 SCRIPT_FILE = THEME_DIR / "archist.script"
 ASSET_DIR = ROOT / "assets/boot-animation"
+INITRAMFS_HOOK = ROOT / "os/config/includes.chroot/etc/initramfs-tools/hooks/archist-plymouth-assets"
 
 
 class ArchistBootAnimationTests(unittest.TestCase):
@@ -35,6 +36,14 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn("Plymouth.SetDisplayPasswordFunction", script)
         self.assertIn("Plymouth.SetDisplayQuestionFunction", script)
         self.assertIn("Plymouth.SetDisplayNormalFunction", script)
+
+    def test_initramfs_hook_copies_plugin_config_and_all_animation_assets(self):
+        hook = INITRAMFS_HOOK.read_text(encoding="utf-8")
+        self.assertIn("copy_exec", hook)
+        self.assertIn("plymouth/script.so", hook)
+        self.assertIn("copy_file config /etc/plymouth/plymouthd.conf", hook)
+        self.assertIn('copy_file config "$theme_dir/archist.script"', hook)
+        self.assertIn('copy_file config "$theme_dir/frame_${number}.png"', hook)
 
     def test_iso_workflow_checks_plymouth_theme_inside_initramfs(self):
         workflow = (ROOT / ".github/workflows/build-archist-os.yml").read_text(encoding="utf-8")

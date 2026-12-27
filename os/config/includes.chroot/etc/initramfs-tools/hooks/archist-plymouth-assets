@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+
+PREREQ=""
+prereqs() {
+    echo "$PREREQ"
+}
+
+case "${1:-}" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+multiarch="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
+plugin="/usr/lib/$multiarch/plymouth/script.so"
+if [ -r "$plugin" ]; then
+    copy_exec "$plugin"
+else
+    echo "ARCHIST Plymouth script plugin not found: $plugin" >&2
+    exit 1
+fi
+
+copy_file config /etc/plymouth/plymouthd.conf
+
+theme_dir="/usr/share/plymouth/themes/archist"
+copy_file config "$theme_dir/archist.plymouth"
+copy_file config "$theme_dir/archist.script"
+for number in $(seq -w 1 20); do
+    copy_file config "$theme_dir/frame_${number}.png"
+done
+
+# Copy the selected-theme pointer as a regular file where possible.
+if [ -f /usr/share/plymouth/themes/default.plymouth ]; then
+    copy_file config /usr/share/plymouth/themes/default.plymouth
+fi
