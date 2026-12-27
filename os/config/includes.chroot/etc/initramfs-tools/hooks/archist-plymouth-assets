@@ -1,39 +1,39 @@
 #!/bin/sh
 set -eu
-
 PREREQ=""
-prereqs() {
-    echo "$PREREQ"
-}
-
-case "${1:-}" in
-    prereqs)
-        prereqs
-        exit 0
-        ;;
-esac
-
+prereqs() { echo "$PREREQ"; }
+case "${1:-}" in prereqs) prereqs; exit 0;; esac
 . /usr/share/initramfs-tools/hook-functions
-
-multiarch="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
-plugin="/usr/lib/$multiarch/plymouth/script.so"
-if [ -r "$plugin" ]; then
-    copy_exec "$plugin"
-else
-    echo "ARCHIST Plymouth script plugin not found: $plugin" >&2
+plugin=""
+for candidate in /usr/lib/plymouth/script.so /usr/lib/*/plymouth/script.so; do
+    if [ -r "$candidate" ]; then plugin="$candidate"; break; fi
+done
+if [ -z "$plugin" ]; then
+    echo "ARCHIST initramfs: Plymouth script.so plugin is missing" >&2
+    dpkg -L plymouth | grep '/plymouth/.*\.so$' >&2 || true
     exit 1
 fi
-
+copy_exec "$plugin"
+if [ ! -r /etc/plymouth/plymouthd.conf ]; then
+    echo "ARCHIST initramfs: plymouthd.conf is missing" >&2
+    exit 1
+fi
 copy_file config /etc/plymouth/plymouthd.conf
-
 theme_dir="/usr/share/plymouth/themes/archist"
-copy_file config "$theme_dir/archist.plymouth"
-copy_file config "$theme_dir/archist.script"
-for number in $(seq -w 1 20); do
-    copy_file config "$theme_dir/frame_${number}.png"
+for file in archist.plymouth archist.script; do
+    if [ ! -r "$theme_dir/$file" ]; then
+        echo "ARCHIST initramfs: missing $theme_dir/$file" >&2
+        exit 1
+    fi
+    copy_file config "$theme_dir/$file"
 done
-
-# Force the initramfs default theme to ARCHIST. Debian's default.plymouth
-# may otherwise resolve to the generic spinner even when ARCHIST files exist.
-mkdir -p "$DESTDIR/usr/share/plymouth/themes"
-ln -sfn archist/archist.plymouth "$DESTDIR/usr/share/plymouth/themes/default.plymouth"
+number=1
+while [ "$number" -le 20 ]; do
+    frame="$(printf '%02d' "$number")"
+    if [ ! -s "$theme_dir/frame_$frame.png" ]; then
+        echo "ARCHIST initramfs: missing frame $theme_dir/frame_$frame.png" >&2
+        exit 1
+    fi
+    copy_file config "$theme_dir/frame_$frame.png"
+    number=$((number + 1))
+done
