@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Recycle Bin
-Comment=Open deleted files
-Exec=dolphin trash:/
-Icon=user-trash
-Terminal=false
-Categories=System;FileManager;

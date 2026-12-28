@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=ARCHIST Accessibility
-Comment=Keyboard-friendly access to desktop accessibility and input settings
-Exec=archist-accessibility
-Icon=preferences-desktop-accessibility
-Terminal=false
-Categories=Settings;Accessibility;
-Keywords=accessibility;keyboard;screen reader;display;mouse;
