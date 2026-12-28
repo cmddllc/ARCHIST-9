@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install ARCHIST OS
+Comment=Launch the ARCHIST operating system installer
+Exec=calamares-install-debian
+Icon=/usr/share/pixmaps/archist-logo.svg
+Terminal=false
+Categories=System;
+StartupNotify=true

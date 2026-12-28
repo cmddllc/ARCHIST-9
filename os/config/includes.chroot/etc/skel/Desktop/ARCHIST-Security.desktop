@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Security Center
+Exec=archist-security-center
+Icon=security-high
+Terminal=false

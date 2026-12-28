@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ARCHIST OS
+Description=ARCHIST 9 animated boot and shutdown theme
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/archist
+ScriptFile=/usr/share/plymouth/themes/archist/archist.script

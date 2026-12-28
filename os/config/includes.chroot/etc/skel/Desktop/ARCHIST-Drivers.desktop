@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Driver Center
+Exec=archist-driver-center
+Icon=preferences-devices
+Terminal=false

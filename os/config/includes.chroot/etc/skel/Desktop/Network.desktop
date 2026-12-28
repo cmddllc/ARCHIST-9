@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Network
+Comment=Browse network locations
+Exec=dolphin remote:/
+Icon=network-workgroup
+Terminal=false
+Categories=Network;FileManager;

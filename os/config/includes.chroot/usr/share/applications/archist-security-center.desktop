@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Security Center
+Comment=Firewall status, backup and recovery guidance
+Exec=archist-security-center
+Icon=security-high
+Categories=System;Security;
+Terminal=false

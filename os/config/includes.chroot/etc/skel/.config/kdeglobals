@@ -1,0 +1,15 @@
+[General]
+Name=ARCHIST 9
+ColorScheme=ARCHIST9
+
+[Icons]
+Theme=breeze
+
+[KDE]
+widgetStyle=Breeze
+
+[WM]
+activeBackground=22,136,232
+activeForeground=255,255,255
+inactiveBackground=24,41,62
+inactiveForeground=220,232,246

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">ARCHIST A symbol</title><desc id="desc">A distinctive blue geometric A crossed by a cyan orbital ribbon.</desc>
+<defs>
+<linearGradient id="a" x1="130" y1="50" x2="390" y2="455" gradientUnits="userSpaceOnUse"><stop stop-color="#22E5F2"/><stop offset=".48" stop-color="#087FEF"/><stop offset="1" stop-color="#153DE0"/></linearGradient>
+<linearGradient id="s" x1="70" y1="390" x2="450" y2="160" gradientUnits="userSpaceOnUse"><stop stop-color="#0755E8"/><stop offset=".55" stop-color="#05BDF4"/><stop offset="1" stop-color="#39F1E8"/></linearGradient>
+<linearGradient id="w" x1="220" y1="330" x2="300" y2="430" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#B8D8FF"/></linearGradient>
+</defs>
+<path d="M256 42 70 438h92l94-194 92 194h94L256 42Z" fill="url(#a)"/>
+<path d="M64 430C157 337 271 235 454 176 339 190 208 258 42 405Z" fill="url(#s)"/>
+<path d="m256 326 63 91H193l63-91Z" fill="url(#w)"/>
+</svg>

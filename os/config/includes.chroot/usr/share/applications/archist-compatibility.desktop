@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Compatibility Center
+Comment=Check optional Windows and Android compatibility components
+Exec=konsole -e /usr/local/bin/archist-compatibility status
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Start
+Comment=Open the ARCHIST application menu
+Exec=/usr/local/bin/archist-start-menu
+Icon=archist-logo
+Terminal=false
+Categories=System;

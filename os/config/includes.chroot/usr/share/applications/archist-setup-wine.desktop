@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Set Up Windows App Support
+Comment=Install Wine 32-bit and 64-bit compatibility runtimes
+Exec=konsole -e /usr/local/bin/archist-setup-wine
+Icon=wine
+Terminal=false
+Categories=System;Emulator;

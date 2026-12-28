@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Files
+Exec=archist-files
+Icon=system-file-manager
+Terminal=false

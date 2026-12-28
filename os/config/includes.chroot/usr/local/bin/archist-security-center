@@ -1,0 +1,337 @@
+#!/usr/bin/python3
+"""ARCHIST Security Center — firewall status, home backup and safe restore."""
+import os
+import shutil
+import subprocess
+import tarfile
+import tkinter as tk
+from pathlib import Path, PurePosixPath
+from tkinter import filedialog, messagebox
+
+BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
+HOME = Path.home()
+
+
+def run(args, timeout=60):
+    try:
+        result = subprocess.run(args, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=timeout)
+        return result.stdout.strip() or ("Exit code: " + str(result.returncode))
+    except (OSError, subprocess.SubprocessError) as exc:
+        return str(exc)
+
+
+def build_firewall_commands(action, pkexec="pkexec", ufw="ufw"):
+    """Return fixed, shell-free UFW commands for an explicitly chosen action."""
+    if not isinstance(pkexec, str) or not pkexec or not isinstance(ufw, str) or not ufw:
+        raise ValueError("Firewall command paths must be non-empty strings.")
+    if action == "enable":
+        return ([pkexec, ufw, "default", "deny", "incoming"],
+                [pkexec, ufw, "default", "allow", "outgoing"],
+                [pkexec, ufw, "--force", "enable"])
+    if action == "disable":
+        return ([pkexec, ufw, "--force", "disable"],)
+    raise ValueError("Unsupported firewall action.")
+
+
+def build_scan_command(target, scanner="/usr/bin/clamscan"):
+    """Build a shell-free, read-only ClamAV scan command for an existing path."""
+    target = Path(target).expanduser().resolve(strict=True)
+    if not (target.is_file() or target.is_dir()):
+        raise ValueError("Choose a regular file or directory to scan.")
+    if not scanner or not Path(scanner).is_absolute():
+        raise ValueError("ClamAV scanner path must be absolute.")
+    return [scanner, "--infected", "--recursive", "--cross-fs=no", str(target)]
+
+
+def create_home_backup(destination, home=HOME):
+    """Create a compressed home backup without following links or overwriting files."""
+    destination = Path(destination).expanduser()
+    home = Path(home).expanduser().resolve(strict=True)
+    if not home.is_dir():
+        raise NotADirectoryError(str(home))
+    if destination.is_symlink() or destination.exists():
+        raise FileExistsError("Backup destination already exists; choose a new filename.")
+    if not destination.parent.is_dir():
+        raise FileNotFoundError("Backup destination folder does not exist.")
+
+    excluded = {".cache", "Trash"}
+
+    def keep(member):
+        parts = Path(member.name).parts
+        if any(part in excluded for part in parts):
+            return None
+        if member.issym() or member.islnk() or not (member.isdir() or member.isfile()):
+            return None
+        return member
+
+    created = False
+    try:
+        # Exclusive creation closes the check-then-overwrite race and protects old backups.
+        with tarfile.open(destination, "x:gz") as archive:
+            created = True
+            archive.add(str(home), arcname="home", filter=keep)
+    except Exception:
+        if created:
+            try:
+                destination.unlink()
+            except OSError:
+                pass
+        raise
+    return destination
+
+
+def recovery_guidance_text():
+    """Explain the available recovery layers without claiming a full-system snapshot."""
+    return (
+        "ARCHIST provides two separate recovery tools. Security Center backs up "
+        "personal home-folder files and restores only missing files without overwriting "
+        "existing data. Update Center saves installed package-version recovery points, "
+        "can preview an APT rollback, and offers a separately confirmed package downgrade. "
+        "Package rollback is not a full-disk snapshot: old versions must still exist in "
+        "configured repositories or the APT cache, and personal files/settings are not "
+        "restored. Keep an independent backup before system maintenance."
+    )
+
+
+def restore_archive(source, home):
+    """Validate an entire home archive before restoring any data."""
+    home = Path(home).expanduser().resolve(strict=True)
+    if not home.is_dir():
+        raise NotADirectoryError(str(home))
+
+    max_entries = 100000
+    with tarfile.open(source, "r:gz") as archive:
+        members = archive.getmembers()
+        if len(members) > max_entries:
+            raise ValueError("Backup contains too many entries to restore safely.")
+
+        safe = []
+        seen = set()
+        file_paths = set()
+        required_bytes = 0
+        for member in members:
+            name = PurePosixPath(member.name)
+            if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "home":
+                raise ValueError("Unsafe archive path: " + member.name)
+            if not (member.isdir() or member.isfile()):
+                raise ValueError("Links and special files are not allowed: " + member.name)
+
+            relative_parts = name.parts[1:]
+            relative = Path(*relative_parts) if relative_parts else Path(".")
+            key = relative.as_posix()
+            if key in seen:
+                raise ValueError("Duplicate archive path: " + member.name)
+            seen.add(key)
+
+            if member.isfile():
+                if member.size < 0:
+                    raise ValueError("Invalid file size in backup: " + member.name)
+                file_paths.add(key)
+
+            candidate = home / relative
+            current = home
+            for index, part in enumerate(relative.parts):
+                current = current / part
+                if current.is_symlink():
+                    raise ValueError("Existing symbolic links are not allowed in restore paths: " + str(current))
+                if index < len(relative.parts) - 1 and current.exists() and not current.is_dir():
+                    raise FileExistsError(str(current))
+            target = candidate.resolve()
+            if target != home and home not in target.parents:
+                raise ValueError("Archive path escapes the home folder.")
+            if member.isfile() and target == home:
+                raise ValueError("A file cannot replace the home folder.")
+            if target.exists():
+                if member.isdir() and not target.is_dir():
+                    raise FileExistsError(str(target))
+                if member.isfile() and not target.is_file():
+                    raise FileExistsError(str(target))
+            elif member.isfile():
+                required_bytes += member.size
+            safe.append((member, target))
+
+        for key in seen:
+            parts = PurePosixPath(key).parts
+            for index in range(1, len(parts)):
+                if PurePosixPath(*parts[:index]).as_posix() in file_paths:
+                    raise ValueError("A file cannot also be a parent directory: " + key)
+
+        free_bytes = shutil.disk_usage(home).free
+        reserve_bytes = min(256 * 1024 * 1024, free_bytes // 20)
+        if required_bytes > max(0, free_bytes - reserve_bytes):
+            raise OSError("Not enough free disk space to restore this backup safely.")
+
+        restored = skipped = 0
+        for member, target in safe:
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            if target.exists():
+                skipped += 1
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            stream = archive.extractfile(member)
+            if stream is None:
+                skipped += 1
+                continue
+            with stream, target.open("xb") as output:
+                shutil.copyfileobj(stream, output)
+            restored += 1
+    return restored, skipped
+
+
+class SecurityCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Security & Recovery Center")
+        root.geometry("820x620")
+        root.minsize(680, 480)
+        root.configure(bg=BG)
+        tk.Label(root, text="SECURITY & RECOVERY CENTER", font=("Noto Sans", 19, "bold"),
+                 fg=FG, bg=BG).pack(anchor="w", padx=24, pady=(20, 4))
+        tk.Label(root, text="Firewall, system audit and personal-file backup tools.",
+                 fg=MUTED, bg=BG).pack(anchor="w", padx=24, pady=(0, 14))
+        self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
+                              font=("DejaVu Sans Mono", 9), padx=12, pady=10)
+        self.output.pack(fill="both", expand=True, padx=24, pady=8)
+        self.refresh_status()
+
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(fill="x", padx=20, pady=16)
+        actions = (("Refresh Status", self.refresh_status), ("Scan for Malware", self.scan),
+                   ("Enable Firewall", lambda: self.firewall("enable")),
+                   ("Disable Firewall", lambda: self.firewall("disable")),
+                   ("Back Up Home", self.backup), ("Restore Backup", self.restore),
+                   ("System Recovery & Rollback", self.recovery))
+        for label, action in actions:
+            tk.Button(bar, text=label, command=action, bg="#263449", fg="white",
+                      relief="flat", padx=10, pady=9).pack(side="left", padx=4)
+
+    def refresh_status(self):
+        report = ("FIREWALL STATUS\n" + run(["ufw", "status", "verbose"]) +
+                  "\n\nSYSTEM AUDIT\n" + run(["uname", "-srmo"]) +
+                  "\n" + run(["df", "-h", "/"]) +
+                  "\n\nPACKAGE AUDIT\n" + run(["dpkg", "--audit"]))
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        self.output.insert("end", report)
+        self.output.configure(state="disabled")
+
+    def scan(self):
+        scanner = shutil.which("clamscan")
+        terminal = shutil.which("konsole")
+        if not scanner:
+            messagebox.showerror("ClamAV unavailable",
+                "The ClamAV scanner is not installed. Install the clamav package, "
+                "then retry. ARCHIST does not claim real-time antivirus protection.",
+                parent=self.root)
+            return
+        if not terminal:
+            messagebox.showerror("Terminal unavailable",
+                "Konsole is required to display scan progress.", parent=self.root)
+            return
+        target = filedialog.askdirectory(parent=self.root,
+            title="Choose a folder to scan for malware")
+        if not target:
+            return
+        try:
+            command = build_scan_command(target, scanner)
+            if not messagebox.askyesno("Confirm malware scan",
+                    "Scan this folder and its contents? Files will only be inspected; "
+                    "ClamAV will not delete or quarantine anything.\n\n" + target,
+                    parent=self.root):
+                return
+            subprocess.Popen([terminal, "-e", *command], start_new_session=True)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Could not start scan", str(exc), parent=self.root)
+
+    def firewall(self, action="enable"):
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Unavailable", "PolicyKit (pkexec) is not installed.", parent=self.root)
+            return
+        if not shutil.which("ufw"):
+            messagebox.showerror("Unavailable", "UFW is not installed.", parent=self.root)
+            return
+        if action == "enable":
+            title = "Enable firewall"
+            warning = ("Set UFW to deny incoming and allow outgoing connections, then enable it? "
+                       "This may affect services reachable from this computer.")
+        elif action == "disable":
+            title = "Disable firewall"
+            warning = ("Turn off UFW protection? Incoming connections may become reachable "
+                       "depending on your network and other security controls.")
+        else:
+            messagebox.showerror("Firewall", "Unsupported firewall action.", parent=self.root)
+            return
+        if not messagebox.askyesno(title, warning, icon="warning", parent=self.root):
+            return
+        try:
+            commands = build_firewall_commands(action)
+            results = []
+            for command in commands:
+                result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, timeout=120)
+                results.append(result.stdout.strip() or ("Exit code: " + str(result.returncode)))
+                if result.returncode:
+                    self.refresh_status()
+                    messagebox.showerror("Firewall operation stopped",
+                        "\n".join(results) + "\n\nA command failed; later steps were not run.",
+                        parent=self.root)
+                    return
+            self.refresh_status()
+            messagebox.showinfo("Firewall", "\n".join(results), parent=self.root)
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            self.refresh_status()
+            messagebox.showerror("Firewall operation failed", str(exc), parent=self.root)
+
+    def backup(self):
+        dest = filedialog.asksaveasfilename(parent=self.root, defaultextension=".tar.gz",
+            initialfile="ARCHIST-Home-Backup.tar.gz",
+            filetypes=[("Compressed backup", "*.tar.gz")])
+        if not dest:
+            return
+        try:
+            created = create_home_backup(dest, HOME)
+            messagebox.showinfo("Backup complete",
+                "Personal home-folder backup created. Keep another copy on a separate drive.\n" + dest,
+                parent=self.root)
+        except (OSError, tarfile.TarError, ValueError) as exc:
+            messagebox.showerror("Backup failed", str(exc), parent=self.root)
+
+    def restore(self):
+        source = filedialog.askopenfilename(parent=self.root,
+            filetypes=[("ARCHIST home backup", "*.tar.gz"), ("All files", "*")])
+        if not source:
+            return
+        if not messagebox.askyesno("Restore personal files",
+                "Restore files from this archive into your home folder? Existing files will NOT be overwritten. "
+                "Only regular files and directories under the archive's home/ folder are accepted.",
+                icon="warning", parent=self.root):
+            return
+        try:
+            restored, skipped = restore_archive(source, HOME)
+            messagebox.showinfo("Restore complete",
+                "Restored files: " + str(restored) + "\nSkipped existing files: " + str(skipped),
+                parent=self.root)
+        except (OSError, tarfile.TarError, ValueError) as exc:
+            messagebox.showerror("Restore failed", str(exc), parent=self.root)
+
+    def recovery(self):
+        if not messagebox.askyesno("System recovery & package rollback",
+                recovery_guidance_text() + "\\n\\nOpen ARCHIST Update Center now?",
+                parent=self.root):
+            return
+        executable = shutil.which("archist-update-center")
+        if not executable:
+            messagebox.showerror("Update Center unavailable",
+                "ARCHIST Update Center is not installed in this session.", parent=self.root)
+            return
+        try:
+            subprocess.Popen([executable], start_new_session=True)
+        except OSError as exc:
+            messagebox.showerror("Could not open Update Center", str(exc), parent=self.root)
+
+
+if __name__ == "__main__":
+    SecurityCenter(tk.Tk()).root.mainloop()

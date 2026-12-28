@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+echo "Refreshing ARCHIST package lists..."
+sudo apt-get update
+echo "Installing available system updates..."
+sudo apt-get full-upgrade
+echo "Update complete. Restart if the kernel, graphics stack or desktop components were updated."

@@ -1,0 +1,256 @@
+#!/usr/bin/python3
+"""ARCHIST Installer with refreshable preflight and guarded Calamares launch."""
+import json
+import os
+import shutil
+import subprocess
+import tkinter as tk
+from tkinter import messagebox
+
+BG = "#101827"
+CARD = "#1c2940"
+FG = "#f4f7fc"
+MUTED = "#a9b8ce"
+BLUE = "#347ff0"
+GREEN = "#20a779"
+
+
+def is_supported_architecture(machine):
+    """ARCHIST live installer currently targets 64-bit x86 systems."""
+    return str(machine).strip().lower() in ("x86_64", "amd64")
+
+
+def has_graphical_session(environ):
+    """Return whether Tk/Calamares can attach to an X11 or Wayland session."""
+    return bool(environ.get("DISPLAY") or environ.get("WAYLAND_DISPLAY"))
+
+
+def find_calamares(which=shutil.which):
+    """Return the available Calamares launcher, if installed."""
+    return which("calamares") or which("calamares-install-debian")
+
+
+def find_pkexec(which=None):
+    """Return the PolicyKit privilege broker when it is installed."""
+    resolver = which or shutil.which
+    return resolver("pkexec")
+
+
+def has_installer_authorization(effective_uid, pkexec):
+    """Check authorization readiness before allowing the user into Calamares."""
+    return effective_uid == 0 or bool(pkexec)
+
+
+def authorized_installer_command(command, effective_uid, pkexec):
+    """Build an argument-safe launcher command or return None if authorization is unavailable."""
+    if not command:
+        return None
+    if effective_uid == 0:
+        return [command]
+    if not pkexec:
+        return None
+    return [pkexec, command]
+
+
+def preflight_blockers(checks):
+    """Return failed mandatory preflight checks in their display order."""
+    return [label for label, passed in checks if not passed]
+
+
+def format_preflight_status(checks, disks):
+    """Build the visible preflight summary from the latest probe results."""
+    lines = [("✓  " if ok else "⚠  ") + label for label, ok in checks]
+    lines += ["", "Detected storage devices (choose carefully in Calamares):"]
+    lines += ["  •  " + item for item in (disks or ["No disk inventory available"])]
+    if any("REMOVABLE" in item for item in disks):
+        lines += ["", "⚠  Removable storage detected. Verify the target disk carefully."]
+    if any("READ-ONLY" in item for item in disks):
+        lines += ["⚠  Read-only storage cannot be used as an installation target."]
+    if any("LIVE MEDIA" in item for item in disks):
+        lines += ["⚠  Live USB/DVD media is excluded from install targets. Do not select it in Calamares."]
+    return "\n".join(lines)
+
+
+def parse_disk_inventory(output):
+    """Parse lsblk JSON, retaining a legacy text fallback for existing callers."""
+    import json
+
+    try:
+        payload = json.loads(output)
+    except (TypeError, ValueError):
+        # Older helper callers may still provide NAME SIZE MODEL TYPE rows.
+        legacy_disks = []
+        for line in str(output or "").splitlines():
+            fields = line.strip().rsplit(maxsplit=1)
+            if len(fields) == 2 and fields[-1].lower() == "disk":
+                legacy_disks.append(line.strip())
+        return legacy_disks
+    if not isinstance(payload, dict):
+        return []
+    devices = payload.get("blockdevices", [])
+    if not isinstance(devices, list):
+        return []
+    disks = []
+    for device in devices:
+        if not isinstance(device, dict):
+            continue
+        if str(device.get("type", "")).strip().lower() != "disk":
+            continue
+        name = str(device.get("name") or "").strip()
+        if not name:
+            continue
+        size = str(device.get("size") or "Unknown size").strip()
+        model = str(device.get("model") or "Unknown model").strip()
+        flags = []
+        def descendant_mountpoints(node):
+            points = node.get("mountpoints") or []
+            if isinstance(points, str):
+                points = [points]
+            for point in points:
+                if point:
+                    yield str(point)
+            children = node.get("children") or []
+            if isinstance(children, list):
+                for child in children:
+                    if isinstance(child, dict):
+                        yield from descendant_mountpoints(child)
+
+        mountpoints = list(descendant_mountpoints(device))
+        live_mounts = ("/run/live/medium", "/lib/live/mount/medium", "/cdrom")
+        if any(point.rstrip("/") == mount or point.startswith(mount + "/")
+               for point in mountpoints for mount in live_mounts):
+            flags.append("LIVE MEDIA")
+        if str(device.get("rm", "0")).strip().lower() in ("1", "true", "yes"):
+            flags.append("REMOVABLE")
+        if str(device.get("ro", "0")).strip().lower() in ("1", "true", "yes"):
+            flags.append("READ-ONLY")
+        suffix = " — " + ", ".join(flags) if flags else ""
+        disks.append(f"/dev/{name} — {size} — {model}{suffix}")
+    return disks
+
+
+def writable_disk_inventory(disks):
+    """Return writable disks, excluding read-only devices and detected live media."""
+    return [item for item in disks
+            if "READ-ONLY" not in str(item) and "LIVE MEDIA" not in str(item)]
+
+
+def query_disk_inventory(run=subprocess.run):
+    """Read whole-disk inventory; fail closed on command errors or timeouts."""
+    try:
+        result = run(
+            ["lsblk", "--json", "--output", "NAME,SIZE,MODEL,TYPE,RM,RO,MOUNTPOINTS"],
+            text=True, capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+    return parse_disk_inventory(result.stdout)
+
+
+class Installer:
+    def __init__(self, root):
+        self.root = root
+        root.title("Install ARCHIST OS")
+        root.geometry("680x520")
+        root.minsize(560, 460)
+        root.configure(bg=BG)
+        head = tk.Frame(root, bg=BG, padx=30, pady=26)
+        head.pack(fill="x")
+        tk.Label(head, text="ARCHIST 9", bg=BG, fg=BLUE,
+                 font=("Noto Sans", 10, "bold")).pack(anchor="w")
+        tk.Label(head, text="Install ARCHIST OS", bg=BG, fg=FG,
+                 font=("Noto Sans", 25, "bold")).pack(anchor="w", pady=(5, 2))
+        tk.Label(head, text="Pre-installation checks", bg=BG, fg=MUTED,
+                 font=("Noto Sans", 11)).pack(anchor="w")
+        body = tk.Frame(root, bg=CARD, padx=22, pady=18)
+        body.pack(fill="both", expand=True, padx=26, pady=(0, 18))
+        self.status = tk.Label(body, text="", justify="left", anchor="nw",
+                               bg=CARD, fg=FG, font=("Noto Sans", 10),
+                               wraplength=580)
+        self.status.pack(fill="both", expand=True)
+        self.checks, self.disks = self.preflight()
+        self.status.configure(text=format_preflight_status(self.checks, self.disks))
+        foot = tk.Frame(root, bg=BG, padx=26, pady=18)
+        foot.pack(fill="x")
+        tk.Button(foot, text="Back to Live Desktop", command=root.destroy,
+                  bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left")
+        tk.Button(foot, text="Refresh checks", command=self.refresh_checks,
+                  bg=CARD, fg=FG, relief="flat", padx=14, pady=11).pack(side="left", padx=8)
+        self.continue_button = tk.Button(
+            foot, text="Continue to Installer", command=self.launch,
+            bg=BLUE, fg="white", activebackground="#2868c9",
+            relief="flat", padx=18, pady=11)
+        self.continue_button.pack(side="right")
+        self.update_continue_state()
+
+    def refresh_checks(self):
+        self.checks, self.disks = self.preflight()
+        self.status.configure(text=format_preflight_status(self.checks, self.disks))
+        self.update_continue_state()
+
+    def update_continue_state(self):
+        blockers = preflight_blockers(self.checks)
+        self.continue_button.configure(
+            state="disabled" if blockers else "normal",
+            text="Resolve checks to continue" if blockers else "Continue to Installer")
+
+    @staticmethod
+    def preflight():
+        machine = os.uname().machine
+        checks = [
+            ("Calamares installer is available", bool(find_calamares())),
+            ("Running from a graphical desktop", has_graphical_session(os.environ)),
+            ("System architecture: " + machine, is_supported_architecture(machine)),
+            ("Administrator authorization (root or PolicyKit)",
+             has_installer_authorization(os.geteuid(), find_pkexec())),
+        ]
+        disks = query_disk_inventory()
+        checks.append(("At least one writable storage disk detected",
+                        bool(writable_disk_inventory(disks))))
+        return checks, disks
+
+    def launch(self):
+        # Recheck immediately before opening the disk utility; never trust stale UI state.
+        self.refresh_checks()
+        blockers = preflight_blockers(self.checks)
+        if blockers:
+            messagebox.showerror(
+                "Installation checks failed",
+                "ARCHIST cannot safely start the installer until these checks pass:\n\n"
+                + "\n".join("• " + item for item in blockers),
+                parent=self.root)
+            return
+        command = find_calamares()
+        if not command:
+            messagebox.showerror("Installer unavailable",
+                                 "Calamares was not found in this live system.",
+                                 parent=self.root)
+            return
+        accepted = messagebox.askyesno(
+            "Important — disk changes",
+            "The installer can repartition or format disks. Choosing the wrong disk "
+            "may permanently erase data. Back up important files first.\n\n"
+            "Do you want to continue to the disk installer?",
+            icon="warning", parent=self.root)
+        if not accepted:
+            return
+        launch_command = authorized_installer_command(
+            command, os.geteuid(), find_pkexec())
+        if launch_command is None:
+            messagebox.showerror("Authorization unavailable",
+                "PolicyKit (pkexec) is not installed. Open the installer "
+                "from an administrator session.", parent=self.root)
+            return
+        try:
+            subprocess.Popen(launch_command, start_new_session=True)
+            self.root.destroy()
+        except OSError as exc:
+            messagebox.showerror("Could not start installer", str(exc),
+                                  parent=self.root)
+
+
+if __name__ == "__main__":
+    window = tk.Tk()
+    Installer(window)
+    window.mainloop()

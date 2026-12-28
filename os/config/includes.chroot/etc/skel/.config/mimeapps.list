@@ -1,0 +1,4 @@
+[Default Applications]
+application/x-ms-dos-executable=archist-wine-exe.desktop
+application/vnd.microsoft.portable-executable=archist-wine-exe.desktop
+application/x-msi=archist-wine-msi.desktop

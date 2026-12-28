@@ -1,0 +1,334 @@
+#!/usr/bin/python3
+"""ARCHIST Driver Center — safe hardware inventory and firmware diagnostics."""
+import os
+import queue
+import shutil
+import subprocess
+import threading
+import tkinter as tk
+from datetime import datetime
+from tkinter import filedialog, messagebox
+
+BG, PANEL, FG, MUTED, BLUE = "#111827", "#1f2937", "#f9fafb", "#9ca3af", "#2563eb"
+
+
+def split_available_commands(commands, which):
+    """Separate runnable diagnostics from missing optional system tools."""
+    ready, missing = [], []
+    for command in commands:
+        if which(command[0]):
+            ready.append(command)
+        else:
+            missing.append(command[0])
+    return ready, missing
+
+
+class DriverCenter:
+    def __init__(self, root):
+        self.root = root
+        root.title("ARCHIST Driver Center")
+        root.geometry("900x650")
+        root.minsize(700, 480)
+        root.configure(bg=BG)
+        self.events = queue.Queue()
+        tk.Label(root, text="ARCHIST DRIVER CENTER", font=("Noto Sans", 20, "bold"),
+                 fg=FG, bg=BG).pack(anchor="w", padx=22, pady=(18, 4))
+        tk.Label(root, text="Hardware inventory, connectivity, audio, input and firmware diagnostics.",
+                 fg=MUTED, bg=BG).pack(anchor="w", padx=22)
+        self.output = tk.Text(root, bg=PANEL, fg=FG, relief="flat", wrap="word",
+                              font=("DejaVu Sans Mono", 9), padx=12, pady=10)
+        self.output.pack(fill="both", expand=True, padx=22, pady=16)
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(fill="x", padx=22, pady=(0, 16))
+        self.scan_button = tk.Button(bar, text="Scan Hardware", command=self.scan, bg=BLUE, fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.scan_button.pack(side="left", padx=4)
+        self.firmware_button = tk.Button(bar, text="Check Firmware", command=self.firmware, bg="#34445c", fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.firmware_button.pack(side="left", padx=4)
+        self.nvidia_button = tk.Button(bar, text="Install NVIDIA Driver", command=self.install_nvidia,
+                  bg="#34445c", fg="white", relief="flat", padx=13, pady=9)
+        self.nvidia_button.pack(side="left", padx=4)
+        self.save_button = tk.Button(bar, text="Save Report", command=self.save_report, bg="#34445c", fg="white",
+                  relief="flat", padx=13, pady=9)
+        self.save_button.pack(side="left", padx=4)
+        self.status = tk.Label(bar, text="Ready", bg=BG, fg=MUTED)
+        self.status.pack(side="right")
+        tools_bar = tk.Frame(root, bg=BG)
+        tools_bar.pack(fill="x", padx=22, pady=(0, 14))
+        self.open_buttons = []
+        for label, action in (
+            ("Wi-Fi Settings", self.open_wifi_settings),
+            ("Bluetooth", self.open_bluetooth_settings),
+            ("Audio", self.open_audio_settings),
+            ("Printers", self.open_printer_settings),
+        ):
+            button = tk.Button(tools_bar, text=label, command=action, bg="#26364b", fg="white",
+                               relief="flat", padx=14, pady=8)
+            button.pack(side="left", padx=4)
+            self.open_buttons.append(button)
+        support_bar = tk.Frame(root, bg=BG)
+        support_bar.pack(fill="x", padx=22, pady=(0, 14))
+        self.support_buttons = []
+        for label, profile in (
+            ("Set Up Wi-Fi", "wifi"),
+            ("Set Up Bluetooth", "bluetooth"),
+            ("Set Up Audio", "audio"),
+            ("Set Up Printers", "printer"),
+            ("Set Up Scanner", "scanner"),
+        ):
+            button = tk.Button(support_bar, text=label,
+                               command=lambda selected=profile, title=label:
+                                   self.setup_device_support(selected, title),
+                               bg="#34445c", fg="white", relief="flat", padx=12, pady=8)
+            button.pack(side="left", padx=3)
+            self.support_buttons.append(button)
+        self.operation_label = "Diagnostics"
+        root.after(100, self.poll)
+        self.scan()
+
+    def run_group(self, title, commands):
+        failures = 0
+        try:
+            self.events.put(("\n=== " + title + " ===\n", None))
+            ready, missing = split_available_commands(commands, shutil.which)
+            for tool in missing:
+                self.events.put(("[SKIP] Optional tool not installed: " + tool + "\n", None))
+            if not ready:
+                self.events.put(("[INFO] No requested diagnostic tools are available.\n", None))
+            for command in ready:
+                self.events.put(("$ " + " ".join(command) + "\n", None))
+                try:
+                    result = subprocess.run(command, text=True, stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT, timeout=90)
+                    self.events.put((result.stdout or "(no output)\n", None))
+                    if result.returncode:
+                        failures += 1
+                        self.events.put(("[WARN] Command exited with status " + str(result.returncode) + "\n", None))
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    failures += 1
+                    self.events.put(("[ERROR] " + str(exc) + "\n", None))
+        except Exception as exc:
+            failures += 1
+            self.events.put(("[ERROR] Diagnostic worker failed: " + str(exc) + "\n", None))
+        finally:
+            self.events.put((None, failures))
+
+    def start(self, title, commands):
+        if getattr(self, "busy", False):
+            return
+        self.busy = True
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        self.scan_button.configure(state="disabled")
+        self.firmware_button.configure(state="disabled")
+        self.nvidia_button.configure(state="disabled")
+        self.save_button.configure(state="disabled")
+        for button in self.open_buttons + self.support_buttons:
+            button.configure(state="disabled")
+        self.operation_label = title
+        self.status.configure(text=title + "…")
+        threading.Thread(target=self.run_group, args=(title, commands), daemon=True).start()
+
+    def save_report(self):
+        """Save the visible diagnostic output to a new, private report file."""
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        destination = filedialog.asksaveasfilename(
+            parent=self.root, title="Save ARCHIST diagnostic report",
+            initialfile="ARCHIST-diagnostics-" + stamp + ".txt",
+            defaultextension=".txt", filetypes=[("Text report", "*.txt"), ("All files", "*.*")])
+        if not destination:
+            return
+        try:
+            write_private_report(destination, self.output.get("1.0", "end-1c") + "\n")
+            messagebox.showinfo("Report saved", "Diagnostic report saved with private file permissions.", parent=self.root)
+        except FileExistsError:
+            messagebox.showerror("Report not saved", "That file already exists. Choose a new filename.", parent=self.root)
+        except OSError as exc:
+            messagebox.showerror("Report not saved", str(exc), parent=self.root)
+
+    def open_settings_tool(self, label, candidates):
+        """Open an installed desktop settings tool without changing system state."""
+        command = launch_first_available(candidates, shutil.which, subprocess.Popen)
+        if command is None:
+            messagebox.showerror(
+                label + " unavailable",
+                "No compatible settings application was found. Check the installed packages in ARCHIST Store.",
+                parent=self.root)
+            return
+        self.status.configure(text=label + " opened")
+
+    def open_wifi_settings(self):
+        self.open_settings_tool("Wi-Fi settings", [
+            ["kcmshell6", "kcm_networkmanagement"],
+            ["nm-connection-editor"],
+        ])
+
+    def open_bluetooth_settings(self):
+        self.open_settings_tool("Bluetooth settings", [
+            ["kcmshell6", "kcm_bluetooth"],
+            ["blueman-manager"],
+        ])
+
+    def open_audio_settings(self):
+        self.open_settings_tool("Audio settings", [
+            ["kcmshell6", "kcm_pulseaudio"],
+            ["pavucontrol"],
+        ])
+
+    def open_printer_settings(self):
+        self.open_settings_tool("Printer settings", [
+            ["system-config-printer"],
+        ])
+
+    def setup_device_support(self, profile, label):
+        """Install a fixed, reviewed device-support bundle after user approval."""
+        if self.busy:
+            return
+        helper = "/usr/local/bin/archist-install-device-support"
+        if not shutil.which("pkexec") or not os.path.isfile(helper):
+            messagebox.showerror(
+                "Device setup unavailable",
+                "PolicyKit (pkexec) or the ARCHIST device-support helper is missing.",
+                parent=self.root)
+            return
+        packages = {
+            "wifi": "NetworkManager and common Intel, Realtek, Atheros, Broadcom and MediaTek firmware",
+            "bluetooth": "BlueZ and Blueman Bluetooth services and manager",
+            "audio": "PipeWire, ALSA controls and common Intel SOF audio firmware",
+            "printer": "CUPS, printer setup tools, USB IPP and common printer drivers",
+            "scanner": "SANE network scanning and Simple Scan",
+        }
+        description = packages.get(profile)
+        if description is None:
+            messagebox.showerror("Device setup unavailable", "Unknown support profile.", parent=self.root)
+            return
+        if not messagebox.askyesno(
+                "Set up " + label,
+                "ARCHIST will refresh official Debian package metadata and install the " + description +
+                ". Existing installed packages are kept; no third-party repositories are added. "
+                "An internet connection is required and some devices may need a reboot.\n\nContinue?",
+                parent=self.root):
+            return
+        self.busy = True
+        self.operation_label = label
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        for button in (self.scan_button, self.firmware_button, self.nvidia_button, self.save_button):
+            button.configure(state="disabled")
+        for button in self.open_buttons + self.support_buttons:
+            button.configure(state="disabled")
+        self.status.configure(text="Waiting for administrator approval…")
+        self.output.insert("end", "Starting " + label + " setup. Approve the PolicyKit prompt to continue.\n")
+        def worker():
+            try:
+                process = subprocess.Popen(["pkexec", helper, profile], close_fds=True)
+                code = process.wait()
+                self.events.put((None, code))
+            except OSError as exc:
+                self.events.put(("[ERROR] " + str(exc) + "\n", None))
+                self.events.put((None, 1))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def scan(self):
+        commands = [
+            # Network and wireless readiness (read-only status; no network changes).
+            ["nmcli", "general", "status"], ["nmcli", "device", "status"],
+            ["iw", "dev"], ["rfkill", "list", "all"],
+            # Bluetooth, audio capture/playback and desktop sound server.
+            ["bluetoothctl", "show"], ["wpctl", "status"],
+            ["pactl", "info"], ["aplay", "-l"], ["arecord", "-l"],
+            # Graphics, peripherals, firmware, input and storage.
+            ["lspci", "-nnk"], ["lsusb"], ["lpstat", "-t"],
+            ["libinput", "list-devices"], ["fwupdmgr", "get-devices"],
+            ["uname", "-a"], ["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"],
+        ]
+        self.start("Scanning hardware", commands)
+
+    def firmware(self):
+        self.start("Checking firmware", [["fwupdmgr", "get-devices"], ["fwupdmgr", "get-updates"]])
+
+    def install_nvidia(self):
+        helper = "/usr/local/bin/archist-install-nvidia-driver"
+        if not shutil.which("pkexec"):
+            messagebox.showerror("Driver setup unavailable",
+                "PolicyKit (pkexec) is not available. Ask an administrator to install the Debian nvidia-driver package.",
+                parent=self.root)
+            return
+        if not os.path.isfile(helper):
+            tk.messagebox.showerror("Driver setup unavailable", "The ARCHIST NVIDIA driver helper is missing.",
+                                    parent=self.root)
+            return
+        if not tk.messagebox.askyesno("Install NVIDIA driver",
+            "ARCHIST will verify that an NVIDIA GPU is present, enable Debian contrib/non-free repositories if needed, "
+            "refresh package metadata and install the official Debian nvidia-driver package. "
+            "This changes system packages and may require a reboot. Secure Boot may require additional module signing.\n\nContinue?",
+            parent=self.root):
+            return
+        try:
+            subprocess.Popen(["pkexec", helper], close_fds=True)
+            self.status.configure(text="NVIDIA driver setup started — follow the authorization prompt.")
+        except OSError as exc:
+            tk.messagebox.showerror("Driver setup failed", str(exc), parent=self.root)
+
+    def poll(self):
+        try:
+            while True:
+                line, code = self.events.get_nowait()
+                if line is None:
+                    self.busy = False
+                    self.scan_button.configure(state="normal")
+                    self.firmware_button.configure(state="normal")
+                    self.nvidia_button.configure(state="normal")
+                    self.save_button.configure(state="normal")
+                    for button in self.open_buttons + self.support_buttons:
+                        button.configure(state="normal")
+                    label = getattr(self, "operation_label", "Diagnostics")
+                    failure_status = (str(code) + " diagnostic(s) need attention" if label == "Diagnostics"
+                                      else label + " failed (exit " + str(code) + ")")
+                    self.status.configure(text="Complete" if code == 0 else failure_status)
+                    if label == "Diagnostics":
+                        ending = " completed.\n" if code == 0 else (
+                            " completed with " + str(code) + " warning(s).\n")
+                    else:
+                        ending = " completed.\n" if code == 0 else " finished with errors.\n"
+                    self.output.insert("end", "\n" + label + ending)
+                    self.operation_label = "Diagnostics"
+                elif line:
+                    self.output.insert("end", line)
+                    self.output.see("end")
+        except queue.Empty:
+            pass
+        self.root.after(100, self.poll)
+
+def launch_first_available(candidates, which, popen):
+    """Launch the first installed settings command, without a shell."""
+    for command in candidates:
+        if not which(command[0]):
+            continue
+        try:
+            popen(command, close_fds=True)
+            return command
+        except OSError:
+            continue
+    return None
+
+
+def write_private_report(path, content):
+    """Create a new report without following symlinks or overwriting existing files."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as report:
+            report.write(content)
+    except Exception:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+if __name__ == "__main__":
+    DriverCenter(tk.Tk()).root.mainloop()

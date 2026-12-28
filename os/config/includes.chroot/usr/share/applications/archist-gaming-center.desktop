@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Gaming Center
+Comment=Set up Steam and check gaming graphics readiness
+Exec=/usr/local/bin/archist-gaming-center
+Icon=applications-games
+Terminal=false
+Categories=Game;System;
+StartupNotify=true

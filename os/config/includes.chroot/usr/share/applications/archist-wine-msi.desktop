@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Windows Package (Wine)
+Comment=Install a Windows MSI package with Wine
+Exec=wine msiexec /i %f
+Icon=wine
+Terminal=false
+NoDisplay=true
+MimeType=application/x-msi;

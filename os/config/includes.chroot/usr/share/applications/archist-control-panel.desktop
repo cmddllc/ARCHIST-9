@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Control Panel
+Comment=Configure ARCHIST system settings
+Exec=systemsettings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;

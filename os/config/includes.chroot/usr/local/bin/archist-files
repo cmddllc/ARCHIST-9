@@ -1,0 +1,811 @@
+#!/usr/bin/python3
+"""ARCHIST Files — multi-tab graphical file browser with safe trash-first deletion."""
+import mimetypes
+import os
+import stat
+import tempfile
+import shutil
+import subprocess
+import time
+import tarfile
+import zipfile
+import tkinter as tk
+from pathlib import Path, PurePosixPath
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
+FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
+
+
+MIME_LABELS = {
+    "application/pdf": "PDF document",
+    "application/zip": "ZIP archive",
+    "application/x-7z-compressed": "7-Zip archive",
+    "application/x-tar": "TAR archive",
+    "application/gzip": "Gzip archive",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word document",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel workbook",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint presentation",
+    "application/msword": "Word document",
+    "application/vnd.ms-excel": "Excel workbook",
+    "application/vnd.ms-powerpoint": "PowerPoint presentation",
+    "application/vnd.oasis.opendocument.text": "OpenDocument text",
+    "application/vnd.oasis.opendocument.spreadsheet": "OpenDocument spreadsheet",
+    "application/vnd.oasis.opendocument.presentation": "OpenDocument presentation",
+    "image/jpeg": "JPEG image",
+    "image/png": "PNG image",
+    "image/svg+xml": "SVG image",
+    "image/webp": "WebP image",
+    "audio/mpeg": "MP3 audio",
+    "audio/flac": "FLAC audio",
+    "audio/ogg": "Ogg audio",
+    "video/mp4": "MP4 video",
+    "video/x-matroska": "Matroska video",
+    "video/webm": "WebM video",
+    "text/plain": "Text document",
+}
+
+
+def quick_access_locations(home=None):
+    """Return standard user folders and Trash without assuming they exist."""
+    home = Path(home or Path.home()).expanduser()
+    locations = [
+        ("Home", home),
+        ("Desktop", home / "Desktop"),
+        ("Documents", home / "Documents"),
+        ("Downloads", home / "Downloads"),
+        ("Pictures", home / "Pictures"),
+        ("Music", home / "Music"),
+        ("Videos", home / "Videos"),
+        ("Trash", home / ".local/share/Trash/files"),
+    ]
+    return [(label, path) for label, path in locations if path.is_dir()]
+
+
+def detect_mime_type(path, runner=subprocess.run):
+    """Detect a file's MIME type from its name, then inspect extensionless files."""
+    path = Path(path).expanduser()
+    guessed, _encoding = mimetypes.guess_type(str(path), strict=False)
+    if guessed:
+        return guessed
+    try:
+        result = runner(
+            ["file", "--brief", "--mime-type", "--", str(path)],
+            text=True, capture_output=True, timeout=5, check=False,
+        )
+        if result.returncode == 0:
+            detected = result.stdout.strip().split(";", 1)[0]
+            if "/" in detected and " " not in detected:
+                return detected
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "application/octet-stream"
+
+
+def format_type_label(path, runner=subprocess.run):
+    """Return a readable type label while retaining a useful generic MIME fallback."""
+    mime = detect_mime_type(path, runner=runner)
+    return MIME_LABELS.get(mime, mime)
+
+
+def build_open_command(path, opener="/usr/bin/xdg-open"):
+    """Open any file through the desktop MIME association without invoking a shell."""
+    target = Path(path).expanduser().resolve(strict=True)
+    if not target.is_file():
+        raise ValueError("Choose a regular file to open.")
+    if not opener or "/" not in opener:
+        raise ValueError("A trusted absolute desktop opener is required.")
+    return [opener, str(target)]
+
+
+def archive_preview_entries(path, max_entries=500):
+    """List archive metadata without extracting files or following archive paths."""
+    path = Path(path).expanduser()
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("Choose a regular archive file.")
+    try:
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                infos = archive.infolist()
+                rows = [(info.filename, info.file_size, info.is_dir()) for info in infos[:max_entries]]
+                return {"format": "ZIP", "entries": rows, "total": len(infos),
+                        "truncated": len(infos) > max_entries}
+        if tarfile.is_tarfile(path):
+            rows = []
+            total = 0
+            with tarfile.open(path, mode="r:*") as archive:
+                for member in archive:
+                    total += 1
+                    if len(rows) < max_entries:
+                        rows.append((member.name, member.size, member.isdir()))
+            return {"format": "TAR", "entries": rows, "total": total,
+                    "truncated": total > max_entries}
+    except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, RuntimeError) as exc:
+        raise ValueError("The archive could not be read safely: " + str(exc)) from exc
+    return None
+
+
+def safe_extract_archive(path, destination, max_entries=100000,
+                         max_total_size=10 * 1024 * 1024 * 1024):
+    """Extract ZIP/TAR archives into a new folder after strict path/type preflight."""
+    path = Path(path).expanduser()
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Choose a regular archive file, not a symlink.")
+    path = path.resolve(strict=True)
+    destination = Path(destination).expanduser().resolve(strict=True)
+    if not destination.is_dir():
+        raise NotADirectoryError(str(destination))
+
+    suffixes = (".tar.gz", ".tar.bz2", ".tar.xz", ".tgz", ".tbz2", ".txz", ".zip", ".tar")
+    lower_name = path.name.lower()
+    folder_name = path.name
+    for suffix in suffixes:
+        if lower_name.endswith(suffix):
+            folder_name = path.name[:-len(suffix)]
+            break
+    folder_name = folder_name.strip(" .") or "extracted"
+    output = destination / folder_name
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"{output.name} already exists. Choose another destination.")
+
+    records = []
+    seen = {}
+    total_size = 0
+
+    def add_record(name, size, is_dir, kind="regular"):
+        nonlocal total_size
+        if not isinstance(name, str) or not name or "\x00" in name or "\\" in name:
+            raise ValueError("Archive contains an invalid path.")
+        pure = PurePosixPath(name)
+        if pure.is_absolute() or any(part in ("", ".", "..") for part in name.split("/")):
+            # A trailing slash is allowed only for directory entries.
+            parts = name.rstrip("/").split("/")
+            if not is_dir or any(part in ("", ".", "..") for part in parts):
+                raise ValueError("Archive contains an unsafe path.")
+            pure = PurePosixPath(*parts)
+        parts = pure.parts
+        if not parts or parts[0].endswith(":") or any(part in ("", ".", "..") for part in parts):
+            raise ValueError("Archive contains an unsafe path.")
+        normalized = "/".join(parts)
+        if normalized in seen:
+            raise ValueError("Archive contains duplicate paths.")
+        if kind not in ("regular", "directory"):
+            raise ValueError("Archive contains links or special files, which are not extracted.")
+        if is_dir:
+            if size not in (0, None):
+                raise ValueError("Archive directory has an unexpected size.")
+            kind = "directory"
+            size = 0
+        elif not isinstance(size, int) or size < 0:
+            raise ValueError("Archive contains an invalid file size.")
+        for index in range(1, len(parts)):
+            parent = "/".join(parts[:index])
+            if seen.get(parent) == "file":
+                raise ValueError("Archive file/directory paths conflict.")
+        if not is_dir and any(existing.startswith(normalized + "/") for existing in seen):
+            raise ValueError("Archive file/directory paths conflict.")
+        seen[normalized] = "directory" if is_dir else "file"
+        total_size += size
+        if total_size > max_total_size:
+            raise ValueError("Archive exceeds the 10 GiB extraction safety limit.")
+        records.append((normalized, size, is_dir, name))
+
+    archive_format = None
+    try:
+        if zipfile.is_zipfile(path):
+            archive_format = "ZIP"
+            with zipfile.ZipFile(path) as archive:
+                infos = archive.infolist()
+                if len(infos) > max_entries:
+                    raise ValueError("Archive exceeds the 100,000 entry safety limit.")
+                for info in infos:
+                    mode = (info.external_attr >> 16) & 0xFFFF
+                    file_type = stat.S_IFMT(mode)
+                    if file_type == stat.S_IFLNK or file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+                        raise ValueError("Archive contains a link or special file.")
+                    if info.flag_bits & 0x1:
+                        raise ValueError("Encrypted ZIP entries are not supported.")
+                    add_record(info.filename, info.file_size, info.is_dir(),
+                               "directory" if info.is_dir() or file_type == stat.S_IFDIR else "regular")
+        elif tarfile.is_tarfile(path):
+            archive_format = "TAR"
+            with tarfile.open(path, mode="r:*") as archive:
+                for member in archive:
+                    if len(records) >= max_entries:
+                        raise ValueError("Archive exceeds the 100,000 entry safety limit.")
+                    if member.isdir():
+                        kind = "directory"
+                    elif member.isfile():
+                        kind = "regular"
+                    else:
+                        kind = "special"
+                    add_record(member.name, member.size, member.isdir(), kind)
+        else:
+            return None
+    except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, RuntimeError) as exc:
+        raise ValueError("The archive could not be read safely: " + str(exc)) from exc
+
+    if shutil.disk_usage(destination).free < total_size + 64 * 1024 * 1024:
+        raise OSError("Not enough free space for extraction (64 MiB reserve required).")
+
+    staging = Path(tempfile.mkdtemp(prefix=".archist-extract-", dir=str(destination)))
+    reserved_output = False
+    try:
+        if archive_format == "ZIP":
+            with zipfile.ZipFile(path) as archive:
+                by_name = {info.filename: info for info in archive.infolist()}
+                for normalized, expected_size, is_dir, original in records:
+                    target = staging.joinpath(*PurePosixPath(normalized).parts)
+                    if is_dir:
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    written = 0
+                    with archive.open(by_name[original], "r") as source, target.open("xb") as output_file:
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > expected_size or written > max_total_size:
+                                raise ValueError("Archive data exceeded its declared size.")
+                            output_file.write(chunk)
+                    if written != expected_size:
+                        raise ValueError("Archive data did not match its declared size.")
+        else:
+            with tarfile.open(path, mode="r:*") as archive:
+                members = {member.name: member for member in archive}
+                for normalized, expected_size, is_dir, original in records:
+                    target = staging.joinpath(*PurePosixPath(normalized).parts)
+                    if is_dir:
+                        target.mkdir(parents=True, exist_ok=True)
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    source = archive.extractfile(members[original])
+                    if source is None:
+                        raise ValueError("Archive file data could not be read.")
+                    written = 0
+                    with source, target.open("xb") as output_file:
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > expected_size or written > max_total_size:
+                                raise ValueError("Archive data exceeded its declared size.")
+                            output_file.write(chunk)
+                    if written != expected_size:
+                        raise ValueError("Archive data did not match its declared size.")
+
+        # Reserve the final name atomically, then replace that empty directory with staging.
+        output.mkdir()
+        reserved_output = True
+        os.rename(staging, output)
+        reserved_output = False
+        return output
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        if reserved_output:
+            try:
+                output.rmdir()
+            except OSError:
+                pass
+        raise
+
+
+class BrowserTab:
+    """One independent location, filter, visibility setting and navigation history."""
+
+    def __init__(self, app, frame, initial_path=None):
+        self.app = app
+        self.root = app.root
+        self.frame = frame
+        self.path = Path(initial_path or Path.home()).expanduser()
+        self.history = [self.path]
+        self.history_index = 0
+        self.filter_text = tk.StringVar()
+        self.show_hidden = tk.BooleanVar(value=False)
+        self.location = tk.StringVar(value=str(self.path))
+        self.build()
+        self.refresh()
+
+    def build(self):
+        header = tk.Frame(self.frame, bg=BG, padx=16, pady=12)
+        header.pack(fill="x")
+        tk.Label(header, text="ARCHIST FILES", bg=BG, fg=FG,
+                 font=("Noto Sans", 18, "bold")).pack(side="left")
+        address = tk.Entry(header, textvariable=self.location, bg=PANEL, fg=FG,
+                           insertbackground=FG, relief="flat", font=("Noto Sans", 10))
+        address.pack(side="left", fill="x", expand=True, padx=16, ipady=9)
+        address.bind("<Return>", lambda _event: self.go())
+        address.bind("<Control-a>", lambda event: (address.select_range(0, "end"), "break"))
+        search = tk.Entry(header, textvariable=self.filter_text, width=20,
+                          bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
+                          font=("Noto Sans", 10))
+        search.pack(side="right", padx=(8, 0), ipady=9)
+        search.insert(0, "")
+        search.bind("<KeyRelease>", lambda _event: self.refresh())
+
+        toolbar = tk.Frame(self.frame, bg=CARD, padx=10, pady=8)
+        toolbar.pack(fill="x")
+        actions = [
+            ("←", self.back), ("→", self.forward), ("↑ Up", self.up),
+            ("Home", self.home), ("Refresh", self.refresh),
+            ("New Folder", self.mkdir), ("Copy", self.copy),
+            ("Move", self.move), ("Rename", self.rename),
+            ("Trash", self.trash), ("Preview", self.preview), ("Extract…", self.extract_archive), ("Open", self.open_selected),
+        ]
+        for label, action in actions:
+            tk.Button(toolbar, text=label, command=action, bg=CARD, fg=FG,
+                      activebackground=ACCENT, activeforeground="white",
+                      relief="flat", padx=8, pady=6, cursor="hand2").pack(side="left", padx=2)
+        tk.Checkbutton(toolbar, text="Show hidden", variable=self.show_hidden,
+                       command=self.refresh, bg=CARD, fg=FG, selectcolor=PANEL,
+                       activebackground=CARD, activeforeground=FG).pack(side="right")
+
+        content = tk.Frame(self.frame, bg=BG, padx=16, pady=12)
+        content.pack(fill="both", expand=True)
+        quick = tk.Frame(content, bg=PANEL, padx=8, pady=10)
+        quick.pack(side="left", fill="y", padx=(0, 12))
+        tk.Label(quick, text="QUICK ACCESS", bg=PANEL, fg=MUTED,
+                 font=("Noto Sans", 8, "bold")).pack(anchor="w", padx=8, pady=(2, 8))
+        for label, target in quick_access_locations():
+            tk.Button(quick, text=label, command=lambda path=target: self.navigate(path),
+                      bg=PANEL, fg=FG, activebackground=ACCENT, activeforeground="white",
+                      relief="flat", anchor="w", padx=10, pady=7, width=13
+                      ).pack(fill="x", pady=1)
+        self.tree = ttk.Treeview(content, columns=("type", "size", "modified"),
+                                 show="tree headings", selectmode="browse")
+        self.tree.heading("#0", text="Name")
+        for col, label in (("type", "Type"), ("size", "Size"), ("modified", "Modified")):
+            self.tree.heading(col, text=label)
+        self.tree.column("#0", width=440)
+        self.tree.column("type", width=130, stretch=False)
+        self.tree.column("size", width=130, stretch=False, anchor="e")
+        self.tree.column("modified", width=175, stretch=False)
+        scroll = ttk.Scrollbar(content, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        scroll.pack(side="right", fill="y")
+        self.tree.bind("<Double-1>", lambda _event: self.open_selected())
+        self.tree.bind("<Return>", lambda _event: self.open_selected())
+        self.tree.bind("<BackSpace>", lambda _event: self.up())
+        self.tree.bind("<Button-3>", self.context_menu)
+        self.tree.bind("<Button-2>", self.context_menu)
+        self.tree.bind("<Alt-Left>", lambda _event: self.back())
+        self.tree.bind("<Alt-Right>", lambda _event: self.forward())
+        self.status = tk.StringVar()
+        tk.Label(self.frame, textvariable=self.status, bg=BG, fg=MUTED,
+                 anchor="w", padx=18, pady=7, font=("Noto Sans", 9)).pack(fill="x")
+
+    @staticmethod
+    def human_size(size):
+        value = float(size)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+            value /= 1024
+
+    def refresh(self):
+        try:
+            self.path = self.path.expanduser().resolve(strict=True)
+            if not self.path.is_dir():
+                self.path = self.path.parent
+            self.location.set(str(self.path))
+            self.tree.delete(*self.tree.get_children())
+            count = 0
+            query = self.filter_text.get().strip().casefold()
+            entries = sorted(self.path.iterdir(),
+                             key=lambda item: (not item.is_dir(), item.name.casefold()))
+            for item in entries:
+                if not self.show_hidden.get() and item.name.startswith("."):
+                    continue
+                if query and query not in item.name.casefold():
+                    continue
+                try:
+                    stat = item.stat()
+                    is_dir = item.is_dir()
+                    kind = "Folder" if is_dir else format_type_label(item)
+                    size = "—" if is_dir else self.human_size(stat.st_size)
+                    modified = time.strftime("%Y-%m-%d %H:%M", time.localtime(stat.st_mtime))
+                    self.tree.insert("", "end", iid=str(item),
+                                     text=("📁  " if is_dir else "📄  ") + item.name,
+                                     values=(kind, size, modified))
+                    count += 1
+                except OSError:
+                    continue
+            self.status.set(f"{self.path}    •    {count} items")
+            self.app.update_tab_title(self)
+        except (OSError, RuntimeError) as exc:
+            messagebox.showerror("ARCHIST Files", str(exc), parent=self.root)
+
+    def selected(self):
+        selection = self.tree.selection()
+        return Path(selection[0]) if selection else None
+
+    def context_menu(self, event):
+        row = self.tree.identify_row(event.y)
+        if row:
+            self.tree.selection_set(row)
+            self.tree.focus(row)
+        menu = tk.Menu(self.root, tearoff=False, bg=PANEL, fg=FG,
+                       activebackground=ACCENT, activeforeground="white")
+        menu.add_command(label="Open", command=self.open_selected)
+        menu.add_command(label="Preview", command=self.preview)
+        menu.add_separator()
+        menu.add_command(label="Copy to…", command=self.copy)
+        menu.add_command(label="Move to…", command=self.move)
+        menu.add_command(label="Rename…", command=self.rename)
+        menu.add_command(label="Move to Trash…", command=self.trash)
+        if self.selected():
+            menu.tk_popup(event.x_root, event.y_root)
+        return "break"
+
+    def navigate(self, target, record=True):
+        try:
+            target = Path(target).expanduser().resolve(strict=True)
+            if not target.is_dir():
+                raise NotADirectoryError(str(target))
+            if record and target != self.path:
+                del self.history[self.history_index + 1:]
+                self.history.append(target)
+                self.history_index = len(self.history) - 1
+            self.path = target
+            self.refresh()
+        except (OSError, RuntimeError) as exc:
+            messagebox.showwarning("Cannot open folder", str(exc), parent=self.root)
+
+    def go(self):
+        self.navigate(self.location.get())
+
+    def back(self):
+        if self.history_index > 0:
+            self.history_index -= 1
+            self.navigate(self.history[self.history_index], record=False)
+
+    def forward(self):
+        if self.history_index + 1 < len(self.history):
+            self.history_index += 1
+            self.navigate(self.history[self.history_index], record=False)
+
+    def up(self):
+        if self.path.parent != self.path:
+            self.navigate(self.path.parent)
+
+    def home(self):
+        self.navigate(Path.home())
+
+    def open_selected(self):
+        item = self.selected()
+        if not item:
+            return
+        if item.is_dir():
+            self.navigate(item)
+        else:
+            try:
+                subprocess.Popen(build_open_command(item), start_new_session=True)
+            except OSError as exc:
+                messagebox.showerror("Open failed", str(exc), parent=self.root)
+
+    def preview(self):
+        item = self.selected()
+        if not item:
+            return
+        window = tk.Toplevel(self.root)
+        window.title("Preview — " + item.name)
+        window.geometry("760x560")
+        window.configure(bg=BG)
+        if item.is_dir():
+            view = tk.Text(window, bg=PANEL, fg=FG, wrap="word", relief="flat")
+            view.pack(fill="both", expand=True, padx=12, pady=12)
+            try:
+                entries = sorted(item.iterdir(), key=lambda path: (not path.is_dir(), path.name.casefold()))
+                view.insert("end", "Folder: " + str(item) + "\n\n")
+                view.insert("end", "\n".join(("📁 " if path.is_dir() else "📄 ") + path.name
+                                               for path in entries[:500]))
+                if len(entries) > 500:
+                    view.insert("end", "\n\n(Preview limited to first 500 entries.)")
+            except OSError as exc:
+                view.insert("end", str(exc))
+            view.configure(state="disabled")
+            return
+        try:
+            archive = archive_preview_entries(item)
+            if archive is not None:
+                view = tk.Text(window, bg=PANEL, fg=FG, wrap="none", relief="flat",
+                               font=("DejaVu Sans Mono", 9))
+                view.pack(fill="both", expand=True, padx=12, pady=12)
+                view.insert("end", f"{archive['format']} archive — {archive['total']} entries\n\n")
+                for name, size, is_dir in archive["entries"]:
+                    view.insert("end", ("[Folder] " if is_dir else "[File]   ")
+                                + name + ("" if is_dir else f"    {self.human_size(size)}") + "\n")
+                if archive["truncated"]:
+                    view.insert("end", f"\nPreview limited to first {len(archive['entries'])} entries.")
+                view.configure(state="disabled")
+                return
+            if item.stat().st_size > 2 * 1024 * 1024:
+                raise ValueError("Preview is limited to files up to 2 MB.")
+            if item.suffix.lower() in (".png", ".gif", ".ppm"):
+                image = tk.PhotoImage(file=str(item))
+                label = tk.Label(window, image=image, bg=BG)
+                label.image = image
+                label.pack(expand=True, padx=12, pady=12)
+                return
+            data = item.read_bytes()
+            if b"\x00" in data:
+                raise ValueError("Binary file: use Open to launch its associated application.")
+            view = tk.Text(window, bg=PANEL, fg=FG, insertbackground=FG,
+                           wrap="word", relief="flat", font=("DejaVu Sans Mono", 9))
+            view.pack(fill="both", expand=True, padx=12, pady=12)
+            view.insert("1.0", data.decode("utf-8"))
+            view.configure(state="disabled")
+        except (OSError, UnicodeError, tk.TclError, ValueError) as exc:
+            window.destroy()
+            messagebox.showinfo("Preview unavailable", str(exc), parent=self.root)
+
+
+    def extract_archive(self):
+        item = self.selected()
+        if not item:
+            return
+        try:
+            archive = archive_preview_entries(item)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Archive unavailable", str(exc), parent=self.root)
+            return
+        if archive is None:
+            messagebox.showinfo("Extract archive", "Select a supported ZIP or TAR archive.", parent=self.root)
+            return
+        destination = filedialog.askdirectory(title="Extract into folder", parent=self.root)
+        if not destination:
+            return
+        if not messagebox.askyesno(
+                "Confirm extraction",
+                f"Extract {item.name} into a new folder in:\n{destination}\n\n"
+                "Unsafe paths, links, special files, duplicate paths and existing output folders are rejected.",
+                parent=self.root):
+            return
+        self.status.set("Extracting " + item.name + " safely…")
+
+        def worker():
+            try:
+                output = safe_extract_archive(item, destination)
+                ok, detail = True, str(output)
+            except Exception as exc:
+                ok, detail = False, str(exc)
+
+            def finish():
+                self.refresh()
+                if ok:
+                    messagebox.showinfo("Extraction complete", "Files extracted to:\n" + detail,
+                                        parent=self.root)
+                else:
+                    messagebox.showerror("Extraction failed", detail, parent=self.root)
+            self.root.after(0, finish)
+
+        import threading
+        threading.Thread(target=worker, daemon=True).start()
+
+    @staticmethod
+    def valid_name(name):
+        return bool(name and name not in (".", "..") and "/" not in name
+                    and "\\" not in name and "\x00" not in name)
+
+    def mkdir(self):
+        name = simpledialog.askstring("New folder", "Folder name:", parent=self.root)
+        if not name:
+            return
+        if not self.valid_name(name):
+            messagebox.showwarning("Invalid name", "Enter a simple folder name.", parent=self.root)
+            return
+        try:
+            (self.path / name).mkdir()
+            self.refresh()
+        except OSError as exc:
+            messagebox.showerror("Create folder failed", str(exc), parent=self.root)
+
+    @staticmethod
+    def safe_destination(source, destination):
+        """Reject no-op and recursive copy/move targets before touching files."""
+        source_path = Path(source).expanduser().resolve(strict=True)
+        destination_path = Path(destination).expanduser().resolve(strict=True)
+        if not destination_path.is_dir():
+            raise NotADirectoryError(str(destination_path))
+        target = destination_path / source_path.name
+        if destination_path == source_path or target == source_path:
+            raise ValueError("Choose a different destination folder.")
+        if source_path.is_dir() and source_path in destination_path.parents:
+            raise ValueError("A folder cannot be copied or moved into itself or one of its subfolders.")
+        return target
+
+    def copy(self):
+        source = self.selected()
+        if not source:
+            return
+        destination = filedialog.askdirectory(title="Copy to folder", parent=self.root)
+        if not destination:
+            return
+        try:
+            target = self.safe_destination(source, destination)
+            if target.exists():
+                raise FileExistsError(f"{target.name} already exists in the destination.")
+            shutil.copytree(source, target) if source.is_dir() else shutil.copy2(source, target)
+            self.refresh()
+        except (OSError, shutil.Error, ValueError) as exc:
+            messagebox.showerror("Copy failed", str(exc), parent=self.root)
+
+    def move(self):
+        source = self.selected()
+        if not source:
+            return
+        destination = filedialog.askdirectory(title="Move to folder", parent=self.root)
+        if not destination:
+            return
+        try:
+            target = self.safe_destination(source, destination)
+            if target.exists():
+                raise FileExistsError(f"{target.name} already exists in the destination.")
+            shutil.move(str(source), str(target))
+            self.refresh()
+        except (OSError, shutil.Error, ValueError) as exc:
+            messagebox.showerror("Move failed", str(exc), parent=self.root)
+
+    def rename(self):
+        source = self.selected()
+        if not source:
+            return
+        name = simpledialog.askstring("Rename", "New name:",
+                                      initialvalue=source.name, parent=self.root)
+        if not name or name == source.name:
+            return
+        if not self.valid_name(name):
+            messagebox.showwarning("Invalid name", "Enter a simple file or folder name.", parent=self.root)
+            return
+        try:
+            target = source.with_name(name)
+            if target.exists():
+                raise FileExistsError(f"{name} already exists.")
+            source.rename(target)
+            self.refresh()
+        except OSError as exc:
+            messagebox.showerror("Rename failed", str(exc), parent=self.root)
+
+    def trash(self):
+        source = self.selected()
+        if not source:
+            return
+        if not shutil.which("gio"):
+            messagebox.showerror("Trash unavailable",
+                                 "The safe Trash service (gio) is not installed. Nothing was deleted.",
+                                 parent=self.root)
+            return
+        if not messagebox.askyesno("Move to Trash",
+                                   f"Move “{source.name}” to Trash?\nYou can restore it later.",
+                                   parent=self.root):
+            return
+        try:
+            result = subprocess.run(["gio", "trash", str(source)], text=True,
+                                    capture_output=True, timeout=60)
+            if result.returncode:
+                raise RuntimeError(result.stderr.strip() or "Trash operation failed.")
+            self.refresh()
+        except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            messagebox.showerror("Move to Trash failed", str(exc), parent=self.root)
+
+
+class Files:
+    def __init__(self, root):
+        self.root = root
+        self.tabs = {}
+        root.title("ARCHIST Files")
+        root.geometry("1160x760")
+        root.minsize(800, 540)
+        root.configure(bg=BG)
+        self.build()
+        self.new_tab()
+        root.bind("<Control-t>", lambda _event: self.new_tab())
+        root.bind("<Control-w>", lambda _event: self.close_tab())
+        root.bind("<Control-Tab>", lambda _event: self.next_tab())
+        root.bind("<Control-Shift-Tab>", lambda _event: self.previous_tab())
+        root.bind("<Control-l>", lambda _event: self.focus_location())
+        root.bind("<Control-n>", lambda _event: self.active().mkdir() if self.active() else None)
+        root.bind("<F2>", lambda _event: self.active().rename() if self.active() else None)
+        root.bind("<Delete>", lambda _event: self.active().trash() if self.active() else None)
+        root.bind("<F5>", lambda _event: self.active().refresh() if self.active() else None)
+        root.bind("<Alt-Left>", lambda _event: self.active().back() if self.active() else None)
+        root.bind("<Alt-Right>", lambda _event: self.active().forward() if self.active() else None)
+        root.protocol("WM_DELETE_WINDOW", root.destroy)
+
+    def build(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Treeview", background=PANEL, foreground=FG,
+                        fieldbackground=PANEL, rowheight=31, borderwidth=0)
+        style.configure("Treeview.Heading", background=CARD, foreground=FG,
+                        font=("Noto Sans", 9, "bold"), relief="flat")
+        style.map("Treeview", background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        style.configure("Archist.TNotebook", background=BG, borderwidth=0)
+        style.configure("Archist.TNotebook.Tab", background=CARD, foreground=FG,
+                        padding=(16, 9), font=("Noto Sans", 9, "bold"))
+        style.map("Archist.TNotebook.Tab",
+                  background=[("selected", ACCENT)],
+                  foreground=[("selected", "white")])
+        bar = tk.Frame(self.root, bg=BG, padx=14, pady=8)
+        bar.pack(fill="x")
+        tk.Label(bar, text="ARCHIST FILES", bg=BG, fg=FG,
+                 font=("Noto Sans", 17, "bold")).pack(side="left")
+        tk.Button(bar, text="+ New Tab", command=self.new_tab, bg=ACCENT, fg="white",
+                  activebackground=ACCENT, relief="flat", padx=14, pady=7,
+                  cursor="hand2").pack(side="right")
+        self.notebook = ttk.Notebook(self.root, style="Archist.TNotebook")
+        self.notebook.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+        self.notebook.bind("<<NotebookTabChanged>>", lambda _event: None)
+        self.notebook.bind("<Button-2>", self.close_clicked_tab)
+
+    def active(self):
+        selected = self.notebook.select()
+        return self.tabs.get(selected)
+
+    def new_tab(self, path=None):
+        frame = tk.Frame(self.notebook, bg=BG)
+        tab = BrowserTab(self, frame, path)
+        self.notebook.add(frame, text="Home")
+        key = str(frame)
+        self.tabs[key] = tab
+        self.notebook.select(frame)
+        self.update_tab_title(tab)
+        return tab
+
+    def update_tab_title(self, tab):
+        key = str(tab.frame)
+        if key not in self.tabs:
+            return
+        name = tab.path.name or str(tab.path)
+        self.notebook.tab(tab.frame, text=name[:24])
+
+    def close_tab(self):
+        selected = self.notebook.select()
+        if not selected:
+            return
+        if len(self.tabs) == 1:
+            self.new_tab()
+            selected = next((key for key in self.tabs if key != str(self.notebook.select())), selected)
+            # Keep at least one tab; closing the old tab leaves the new one active.
+        tab = self.tabs.pop(selected, None)
+        if tab:
+            self.notebook.forget(tab.frame)
+            tab.frame.destroy()
+
+    def close_clicked_tab(self, event):
+        index = self.notebook.index(f"@{event.x},{event.y}")
+        if index >= 0:
+            self.notebook.select(index)
+            self.close_tab()
+
+    def next_tab(self):
+        count = len(self.tabs)
+        if count > 1:
+            self.notebook.select((self.notebook.index("current") + 1) % count)
+
+    def previous_tab(self):
+        count = len(self.tabs)
+        if count > 1:
+            self.notebook.select((self.notebook.index("current") - 1) % count)
+
+    def focus_location(self):
+        tab = self.active()
+        if tab:
+            for child in tab.frame.winfo_children():
+                if isinstance(child, tk.Frame):
+                    for widget in child.winfo_children():
+                        if isinstance(widget, tk.Entry) and widget.cget("textvariable") == str(tab.location):
+                            widget.focus_set()
+                            widget.selection_range(0, "end")
+                            return
+
+
+if __name__ == "__main__":
+    app = tk.Tk()
+    Files(app)
+    app.mainloop()

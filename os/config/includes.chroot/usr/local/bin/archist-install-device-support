@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ "$#" -ne 1 ]; then
+  echo "Usage: archist-install-device-support {wifi|bluetooth|audio|printer|scanner}" >&2
+  exit 2
+fi
+
+case "$1" in
+  wifi)
+    description="Wi-Fi and common wireless firmware"
+    packages=(network-manager plasma-nm iw rfkill firmware-linux-nonfree firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek)
+    ;;
+  bluetooth)
+    description="Bluetooth support"
+    packages=(bluez blueman rfkill)
+    ;;
+  audio)
+    description="audio services and common audio firmware"
+    packages=(pipewire-audio pipewire-pulse wireplumber pavucontrol alsa-utils firmware-sof-signed)
+    ;;
+  printer)
+    description="printer and USB IPP support"
+    packages=(cups system-config-printer ipp-usb printer-driver-all)
+    ;;
+  scanner)
+    description="scanner support"
+    packages=(sane-airscan simple-scan)
+    ;;
+  *)
+    echo "Unknown device-support profile: $1" >&2
+    exit 2
+    ;;
+esac
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this helper through PolicyKit (pkexec) so an administrator can approve it." >&2
+  exit 1
+fi
+if ! command -v apt-get >/dev/null 2>&1; then
+  echo "APT is unavailable; this helper supports Debian-based ARCHIST installations only." >&2
+  exit 1
+fi
+
+echo "ARCHIST: installing $description"
+echo "Only packages from the currently configured APT repositories will be used."
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${packages[@]}"
+echo "ARCHIST: $description setup completed."

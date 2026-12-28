@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHIST Wallpaper
+Comment=Apply the default ARCHIST OS desktop wallpaper
+Exec=plasma-apply-wallpaperimage /usr/share/backgrounds/archist/archist-wallpaper.svg
+X-KDE-autostart-after=panel
+X-KDE-autostart-phase=2
+NoDisplay=true
+Terminal=false
