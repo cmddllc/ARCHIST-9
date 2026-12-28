@@ -82,6 +82,11 @@ librsvg2-bin
 calamares
 calamares-settings-debian
 
+# Accessibility: Orca screen reader and speech synthesis backend
+orca
+speech-dispatcher
+espeak-ng
+
 # ARCHIST companion apps and hardware tooling
 flatpak
 fwupd
