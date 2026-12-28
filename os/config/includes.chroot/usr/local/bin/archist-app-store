@@ -28,6 +28,26 @@ BG, PANEL, CARD = "#0b1220", "#111c2e", "#1b2a40"
 FG, MUTED, ACCENT = "#f4f7fc", "#a9b8cc", "#3985f6"
 
 
+
+def filter_catalog(catalog, query="", category="All", installed_only=False,
+                   installed_apt=None, installed_flatpak=None):
+    """Filter catalogue rows by search text, category and installed status."""
+    installed_apt = installed_apt or set()
+    installed_flatpak = installed_flatpak or set()
+    needle = query.strip().casefold()
+    filtered = []
+    for row in catalog:
+        name, group, apt, flatpak = row
+        if category != "All" and group != category:
+            continue
+        if needle and needle not in " ".join(row).casefold():
+            continue
+        if installed_only and apt not in installed_apt and flatpak not in installed_flatpak:
+            continue
+        filtered.append(row)
+    return filtered
+
+
 def inspect_deb_package(path, runner=subprocess.run):
     """Validate a local Debian package and return its safe display metadata."""
     source = Path(path).expanduser()
@@ -87,6 +107,7 @@ class Store:
         self.installed_flatpak = set()
         self.category = tk.StringVar(value="All")
         self.query = tk.StringVar()
+        self.installed_only = tk.BooleanVar(value=False)
         self.build()
         self.populate()
         self.refresh_installed()
@@ -102,6 +123,7 @@ class Store:
         filters.pack(fill="x", pady=(0, 14))
         search = tk.Entry(filters, textvariable=self.query, bg=PANEL, fg=FG,
                           insertbackground=FG, relief="flat", font=("Noto Sans", 11))
+        self.search_entry = search
         search.pack(side="left", fill="x", expand=True, ipady=10)
         search.bind("<KeyRelease>", lambda _event: self.populate())
         categories = ["All"] + sorted({row[1] for row in CATALOG})
@@ -109,6 +131,12 @@ class Store:
                                state="readonly", width=18)
         chooser.pack(side="right", padx=(10, 0), ipady=5)
         chooser.bind("<<ComboboxSelected>>", lambda _event: self.populate())
+        tk.Checkbutton(filters, text="Installed only", variable=self.installed_only,
+                       command=self.populate, bg=BG, fg=FG, activebackground=BG,
+                       activeforeground=FG, selectcolor=PANEL,
+                       font=("Noto Sans", 9)).pack(side="right", padx=(10, 0))
+        self.root.bind_all("<Control-f>", self.focus_search)
+        self.root.bind_all("<Control-r>", self.refresh_installed)
         body = tk.Frame(self.root, bg=BG, padx=26)
         body.pack(fill="both", expand=True)
         style = ttk.Style()
@@ -181,19 +209,25 @@ class Store:
         flatpak = row[3] in self.installed_flatpak
         return "Both" if apt and flatpak else ("APT" if apt else ("Flatpak" if flatpak else "No"))
 
+    def focus_search(self, _event=None):
+        self.search_entry.focus_set()
+        self.search_entry.selection_range(0, "end")
+        return "break"
+
     def populate(self):
         self.tree.delete(*self.tree.get_children())
-        query, category = self.query.get().strip().casefold(), self.category.get()
-        for row in CATALOG:
+        rows = filter_catalog(
+            CATALOG, self.query.get(), self.category.get(),
+            self.installed_only.get(), self.installed_apt, self.installed_flatpak,
+        )
+        for row in rows:
             name, group, apt, flatpak = row
-            if category != "All" and group != category:
-                continue
-            if query and query not in " ".join(row).casefold():
-                continue
             self.tree.insert("", "end", iid=name, text=name,
                              values=(group, apt, flatpak, self.installed_label(row)))
         self.selected = None
         self.show_details(None)
+        if not rows:
+            self.status.set("No applications match these filters.")
 
     def show_details(self, row):
         if row is None:
