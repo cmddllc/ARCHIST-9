@@ -22,7 +22,7 @@ class ArchistBootAnimationTests(unittest.TestCase):
     def test_system_default_theme_is_archist(self):
         config = PLYMOUTH_CONF.read_text(encoding="utf-8")
         self.assertIn("Theme=archist", config)
-        self.assertIn("plymouth\\n", PACKAGE_LIST.read_text(encoding="utf-8"))
+        self.assertIn("plymouth\n", PACKAGE_LIST.read_text(encoding="utf-8"))
 
     def test_native_plymouth_integration_is_used(self):
         self.assertFalse(CUSTOM_INITRAMFS_HOOK.exists(),
