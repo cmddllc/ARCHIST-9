@@ -22,7 +22,7 @@ class ArchistBootAnimationTests(unittest.TestCase):
     def test_system_default_theme_is_archist(self):
         config = PLYMOUTH_CONF.read_text(encoding="utf-8")
         self.assertIn("Theme=archist", config)
-        self.assertIn("plymouth\n", PACKAGE_LIST.read_text(encoding="utf-8"))
+        self.assertIn("plymouth\\n", PACKAGE_LIST.read_text(encoding="utf-8"))
 
     def test_native_plymouth_integration_is_used(self):
         self.assertFalse(CUSTOM_INITRAMFS_HOOK.exists(),
@@ -45,7 +45,11 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn('filename = "frame_0" + number + ".png"', script)
         self.assertIn('filename = "frame_" + number + ".png"', script)
         self.assertIn("Plymouth.SetRefreshFunction(refresh_callback)", script)
-        self.assertIn("Math.Int(refresh_ticks / 3) % 20", script)
+        self.assertIn("if (refresh_ticks < 57)", script)
+        self.assertIn("Math.Int(refresh_ticks / 3)", script)
+        self.assertIn("if (frame_index > 19)", script)
+        self.assertIn("frame_index = 19;", script)
+        self.assertNotIn("% 20", script)
 
     def test_theme_keeps_password_and_question_callbacks(self):
         script = SCRIPT_FILE.read_text(encoding="utf-8")
