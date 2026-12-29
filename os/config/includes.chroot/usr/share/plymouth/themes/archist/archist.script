@@ -8,8 +8,8 @@ screen_height = Window.GetHeight();
 screen_ratio = screen_width / screen_height;
 frames = [];
 
-// Load and scale every frame once. Keep the source aspect ratio and letterbox
-// on displays that do not match the 16:9 artwork.
+# Load and scale every frame once. Keep the source aspect ratio and letterbox
+# on displays that do not match the 16:9 artwork.
 for (i = 0; i < 20; i++)
 {
     number = i + 1;
