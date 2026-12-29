@@ -8,8 +8,8 @@ screen_height = Window.GetHeight();
 screen_ratio = screen_width / screen_height;
 frames = [];
 
-# Load and scale every frame once. Keep the source aspect ratio and letterbox
-# on displays that do not match the 16:9 artwork.
+// Load and scale every frame once. Keep the source aspect ratio and letterbox
+// on displays that do not match the 16:9 artwork.
 for (i = 0; i < 20; i++)
 {
     number = i + 1;
@@ -37,15 +37,19 @@ animation_sprite.SetX((screen_width - frames[0].GetWidth()) / 2);
 animation_sprite.SetY((screen_height - frames[0].GetHeight()) / 2);
 animation_sprite.SetZ(10);
 
-# Plymouth calls the refresh callback repeatedly. Advancing every three
-# refreshes produces a smooth looping animation without depending on boot
-# progress, so the animation also works during shutdown and reboot.
+# Play the 20 supplied frames once. Clamp at the final frame instead of
+# wrapping to frame 1; Plymouth can then finish its normal boot transition.
 refresh_ticks = 0;
 fun refresh_callback ()
 {
-    refresh_ticks++;
-    frame_index = Math.Int(refresh_ticks / 3) % 20;
-    animation_sprite.SetImage(frames[frame_index]);
+    if (refresh_ticks < 57)
+    {
+        refresh_ticks++;
+        frame_index = Math.Int(refresh_ticks / 3);
+        if (frame_index > 19)
+            frame_index = 19;
+        animation_sprite.SetImage(frames[frame_index]);
+    }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
