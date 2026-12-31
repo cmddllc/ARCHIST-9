@@ -37,17 +37,25 @@ animation_sprite.SetX((screen_width - frames[0].GetWidth()) / 2);
 animation_sprite.SetY((screen_height - frames[0].GetHeight()) / 2);
 animation_sprite.SetZ(10);
 
-# Plymouth calls the refresh callback repeatedly. Advancing every three
-# refreshes produces a smooth looping animation without depending on boot
-# progress, so the animation also works during shutdown and reboot.
-refresh_ticks = 0;
-fun refresh_callback ()
+# Tie the one-shot sequence to real boot progress. Frame 1 is shown at
+# the beginning; frame 20 is reached at 100% boot progress, immediately
+# before Plymouth performs its normal transition away from the splash.
+fun progress_callback (duration, progress)
 {
-    refresh_ticks++;
-    frame_index = Math.Int(refresh_ticks / 3) % 20;
+    if (progress < 0)
+        progress = 0;
+    if (progress > 1)
+        progress = 1;
+
+    frame_index = Math.Int(progress * 19);
+    if (frame_index < 0)
+        frame_index = 0;
+    if (frame_index > 19)
+        frame_index = 19;
+
     animation_sprite.SetImage(frames[frame_index]);
 }
-Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetBootProgressFunction(progress_callback);
 
 # Preserve visible text prompts for encrypted-volume and interactive boot
 # questions when the script theme is active.

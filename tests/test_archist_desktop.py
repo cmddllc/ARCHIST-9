@@ -401,7 +401,9 @@ class ArchistBootSplashTests(unittest.TestCase):
         self.assertIn("ModuleName=script", theme)
         self.assertIn("ScriptFile=/usr/share/plymouth/themes/archist/archist.script", theme)
         self.assertIn("Window.SetBackgroundTopColor(0.027, 0.078, 0.145)", script)
-        self.assertIn("Plymouth.SetRefreshFunction(refresh_callback)", script)
+        self.assertIn("Plymouth.SetBootProgressFunction(progress_callback)", script)
+        self.assertIn("frame_index = Math.Int(progress * 19)", script)
+        self.assertIn("if (frame_index > 19)", script)
 
     def test_build_hook_generates_logo_and_loading_assets(self):
         hook = (ROOT / "os/config/hooks/normal/093-configure-archist-desktop.hook.chroot").read_text(encoding="utf-8")

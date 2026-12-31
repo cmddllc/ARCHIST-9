@@ -110,7 +110,7 @@ jobs:
           done
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'Name=ARCHIST OS'
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'ModuleName=script'
-          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.script | grep -q 'Plymouth.SetRefreshFunction(refresh_callback)'
+          unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.script | grep -q 'Plymouth.SetBootProgressFunction(progress_callback)'
           for frame in $(seq -w 1 20); do
             unsquashfs -cat /tmp/archist-filesystem.squashfs "usr/share/plymouth/themes/archist/frame_${frame}.png" > /dev/null
           done

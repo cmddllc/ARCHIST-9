@@ -44,8 +44,11 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn("for (i = 0; i < 20; i++)", script)
         self.assertIn('filename = "frame_0" + number + ".png"', script)
         self.assertIn('filename = "frame_" + number + ".png"', script)
-        self.assertIn("Plymouth.SetRefreshFunction(refresh_callback)", script)
-        self.assertIn("Math.Int(refresh_ticks / 3) % 20", script)
+        self.assertIn("Plymouth.SetBootProgressFunction(progress_callback)", script)
+        self.assertIn("Math.Int(progress * 19)", script)
+        self.assertIn("if (frame_index > 19)", script)
+        self.assertIn("frame_index = 19;", script)
+        self.assertNotIn("% 20", script)
 
     def test_theme_keeps_password_and_question_callbacks(self):
         script = SCRIPT_FILE.read_text(encoding="utf-8")
