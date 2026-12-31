@@ -15,10 +15,11 @@ class PlymouthOneShotTests(unittest.TestCase):
 
     def test_animation_clamps_at_last_frame_and_never_wraps(self):
         source = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("if (refresh_ticks < 57)", source)
-        self.assertIn("frame_index = Math.Int(refresh_ticks / 3);", source)
+        self.assertIn("Plymouth.SetBootProgressFunction(progress_callback)", source)
+        self.assertIn("frame_index = Math.Int(progress * 19);", source)
         self.assertIn("if (frame_index > 19)", source)
         self.assertIn("frame_index = 19;", source)
+        self.assertNotIn("Plymouth.SetRefreshFunction", source)
         self.assertNotIn("% 20", source)
 
 
