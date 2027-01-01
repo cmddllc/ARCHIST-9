@@ -91,7 +91,8 @@ ibus-m17n
 im-config
 fonts-noto-extra
 fonts-noto-cjk
-plasma-workspace-l10n
+# Plasma 6 translation and shared workspace data are shipped in this Trixie package.
+plasma-workspace-data
 
 # Accessibility: Orca screen reader and speech synthesis backend
 orca
