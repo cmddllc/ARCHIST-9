@@ -82,6 +82,17 @@ librsvg2-bin
 calamares
 calamares-settings-debian
 
+# Worldwide language, locale, input-method and Unicode coverage
+locales
+keyboard-configuration
+console-setup
+ibus
+ibus-m17n
+im-config
+fonts-noto-extra
+fonts-noto-cjk
+plasma-workspace-l10n
+
 # Accessibility: Orca screen reader and speech synthesis backend
 orca
 speech-dispatcher
