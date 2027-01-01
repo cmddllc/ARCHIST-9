@@ -1,5 +1,5 @@
-# ARCHIST OS animated Plymouth theme.
-# The supplied 20-frame sequence is centered and scaled to fit the display.
+# ARCHIST OS 70-frame Plymouth boot animation.
+# Frames are installed as frame_01.png through frame_70.png by the ISO workflow.
 Window.SetBackgroundTopColor(0.027, 0.078, 0.145);
 Window.SetBackgroundBottomColor(0.027, 0.078, 0.145);
 
@@ -8,9 +8,7 @@ screen_height = Window.GetHeight();
 screen_ratio = screen_width / screen_height;
 frames = [];
 
-# Load and scale every frame once. Keep the source aspect ratio and letterbox
-# on displays that do not match the 16:9 artwork.
-for (i = 0; i < 20; i++)
+for (i = 0; i < 70; i++)
 {
     number = i + 1;
     if (number < 10)
@@ -20,7 +18,6 @@ for (i = 0; i < 20; i++)
 
     source_image = Image(filename);
     source_ratio = source_image.GetWidth() / source_image.GetHeight();
-
     if (screen_ratio > source_ratio)
         scale_factor = screen_height / source_image.GetHeight();
     else
@@ -37,20 +34,18 @@ animation_sprite.SetX((screen_width - frames[0].GetWidth()) / 2);
 animation_sprite.SetY((screen_height - frames[0].GetHeight()) / 2);
 animation_sprite.SetZ(10);
 
-# Plymouth calls the refresh callback repeatedly. Advancing every three
-# refreshes produces a smooth looping animation without depending on boot
-# progress, so the animation also works during shutdown and reboot.
+# Play all 70 frames once, then hold frame 70 until Plymouth exits.
 refresh_ticks = 0;
 fun refresh_callback ()
 {
-    refresh_ticks++;
-    frame_index = Math.Int(refresh_ticks / 3) % 20;
-    animation_sprite.SetImage(frames[frame_index]);
+    if (refresh_ticks < 70)
+    {
+        animation_sprite.SetImage(frames[refresh_ticks]);
+        refresh_ticks++;
+    }
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 
-# Preserve visible text prompts for encrypted-volume and interactive boot
-# questions when the script theme is active.
 prompt_sprite = null;
 answer_sprite = null;
 password_sprites = [];
@@ -69,7 +64,6 @@ fun DisplayPasswordCallback(prompt, bullet_count)
     prompt_sprite = Sprite(prompt_image);
     prompt_sprite.SetPosition((screen_width - prompt_image.GetWidth()) / 2,
                               screen_height * 0.76, 10000);
-
     bullet_image = Image.Text("*", 1, 1, 1, 1, "Noto Sans 18");
     total_width = bullet_count * bullet_image.GetWidth();
     start_x = (screen_width - total_width) / 2;
@@ -89,7 +83,6 @@ fun DisplayQuestionCallback(prompt, entry)
     prompt_sprite = Sprite(prompt_image);
     prompt_sprite.SetPosition((screen_width - prompt_image.GetWidth()) / 2,
                               screen_height * 0.76, 10000);
-
     if (entry == "")
         entry = "<answer>";
     answer_image = Image.Text(entry, 1, 1, 1, 1, "Noto Sans 18");

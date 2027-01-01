@@ -42,6 +42,34 @@ jobs:
       - name: Run headless ARCHIST desktop and first-run regression tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
 
+      - name: Extract 70-frame ARCHIST boot animation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import zipfile
+
+          archive_path = pathlib.Path("assets/frames.zip")
+          target = pathlib.Path("os/config/includes.chroot/usr/share/plymouth/themes/archist")
+          target.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(archive_path) as archive:
+              names = [n for n in archive.namelist()
+                       if n.lower().endswith(".png") and not n.endswith("/")]
+              def natural_key(name):
+                  return [int(part) if part.isdigit() else part.lower()
+                          for part in re.split(r"(\\d+)", pathlib.PurePosixPath(name).name)]
+              names.sort(key=natural_key)
+              if len(names) != 70:
+                  raise SystemExit(f"Expected exactly 70 PNG frames in {archive_path}, found {len(names)}")
+              for index, name in enumerate(names, 1):
+                  destination = target / f"frame_{index:02d}.png"
+                  destination.write_bytes(archive.read(name))
+                  if destination.stat().st_size == 0:
+                      raise SystemExit(f"Empty animation frame: {name}")
+          print(f"Installed {len(names)} ARCHIST boot frames into {target}")
+          PY
+
       - name: Build inside privileged Debian Trixie container
         run: |
           docker run --privileged --rm \
@@ -111,10 +139,10 @@ jobs:
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'Name=ARCHIST OS'
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.plymouth | grep -q 'ModuleName=script'
           unsquashfs -cat /tmp/archist-filesystem.squashfs usr/share/plymouth/themes/archist/archist.script | grep -q 'Plymouth.SetRefreshFunction(refresh_callback)'
-          for frame in $(seq -w 1 20); do
+          for frame in $(seq -w 1 70); do
             unsquashfs -cat /tmp/archist-filesystem.squashfs "usr/share/plymouth/themes/archist/frame_${frame}.png" > /dev/null
           done
-          echo "ARCHIST animated Plymouth theme and all 20 frames are present in the ISO."
+          echo "ARCHIST animated Plymouth theme and all 70 frames are present in the ISO."
           unsquashfs -cat /tmp/archist-filesystem.squashfs var/lib/dpkg/status > /tmp/archist-dpkg-status
           assert_installed_package() {
             awk -v package="$1" '
@@ -156,7 +184,7 @@ jobs:
           for frame in $(seq -w 1 20); do
             require_initrd_entry "usr/share/plymouth/themes/archist/frame_${frame}.png"
           done
-          echo "Plymouth script plugin, ARCHIST theme and all 20 animation frames are embedded in the live initramfs."
+          echo "Plymouth script plugin, ARCHIST theme and all 70 animation frames are embedded in the live initramfs."
 
       - name: BIOS and UEFI QEMU boot smoke tests
         run: |
