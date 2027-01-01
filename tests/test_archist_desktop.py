@@ -625,7 +625,7 @@ class ArchistDesktopShellIntegrationTests(unittest.TestCase):
         self.assertIn('panel.location = "bottom"', self.layout)
         self.assertIn('panel.height = 48', self.layout)
         self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', self.layout)
-        self.assertIn('start.writeConfig("icon", "archist-logo")', self.layout)
+        self.assertIn('start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")', self.layout)
         self.assertIn('start.writeConfig("label", "ARCHIST")', self.layout)
 
     def test_archist_start_and_hub_are_pinned_before_standard_apps(self):
