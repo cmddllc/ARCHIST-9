@@ -1,0 +1,14 @@
+#!/bin/sh
+# Configure English (United States) as the ARCHIST default while allowing
+# Calamares and the installed desktop to select another supported locale.
+set -eu
+mkdir -p /etc
+if [ ! -f /etc/locale.gen ]; then
+    : > /etc/locale.gen
+fi
+grep -qxF 'en_US.UTF-8 UTF-8' /etc/locale.gen || printf '%s\n' 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
+locale-gen en_US.UTF-8
+update-locale LANG=en_US.UTF-8
+install -d -m 0755 /usr/local/sbin /usr/local/bin
+chmod 0755 /usr/local/bin/archist-language-settings
+chmod 0755 /usr/local/sbin/archist-set-locale
