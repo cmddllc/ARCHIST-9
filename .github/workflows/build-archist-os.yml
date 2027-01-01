@@ -100,6 +100,13 @@ jobs:
           sudo apt-get install -y xorriso squashfs-tools initramfs-tools-core
           sudo xorriso -osirrox on -indev ARCHIST-OS-Alpha-amd64.iso -extract /live/filesystem.squashfs /tmp/archist-filesystem.squashfs
           test -s /tmp/archist-filesystem.squashfs
+          # Check all generated ARCHIST 4K wallpapers inside the final live filesystem.
+          for wallpaper in $(seq -w 1 12); do
+            path="usr/share/backgrounds/archist/collection/archist-$wallpaper.svg"
+            unsquashfs -cat /tmp/archist-filesystem.squashfs "$path" > "/tmp/$wallpaper.svg"
+            grep -q 'width="3840" height="2160"' "/tmp/$wallpaper.svg"
+          done
+          echo "All twelve ARCHIST 4K wallpapers are included in the ISO."
           unsquashfs -cat /tmp/archist-filesystem.squashfs etc/os-release | tee /tmp/archist-os-release
           grep -q '^NAME="ARCHIST OS"' /tmp/archist-os-release
           grep -q '^ID=archist' /tmp/archist-os-release

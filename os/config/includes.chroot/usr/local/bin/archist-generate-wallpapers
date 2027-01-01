@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""Generate twelve original, resolution-independent 4K ARCHIST wallpapers."""
+import argparse
+from pathlib import Path
+
+PALETTES = [
+    ("Azure Geometry", "#061326", "#0b3767", "#55d6ff", "#315bff"),
+    ("Violet Nebula", "#120b2d", "#54217c", "#ff77c8", "#65d9ff"),
+    ("Emerald Tides", "#071f1b", "#0d6958", "#9cffd2", "#d6ff8a"),
+    ("Solar Dunes", "#1c1020", "#703c32", "#ffbe72", "#ff5f6d"),
+    ("Arctic Horizon", "#07172b", "#164e83", "#77c7ff", "#d9f3ff"),
+    ("Silver Circuit", "#191b24", "#454d61", "#e5e8ef", "#8fa6ff"),
+    ("Desert Mirage", "#21130a", "#80512b", "#ffd18a", "#ff8a3d"),
+    ("Aqua Pulse", "#061c2a", "#075b70", "#4df0df", "#b6fff4"),
+    ("Cosmic Bloom", "#160d29", "#482c80", "#a88cff", "#f4b7ff"),
+    ("Polar Glass", "#0d1520", "#31445c", "#a4c5dc", "#f5fbff"),
+    ("Neon Orchid", "#1c0820", "#681d4e", "#ff6fae", "#ffc0d9"),
+    ("Oceanic Flow", "#081b31", "#0d3b5c", "#38a8a8", "#c4f1e7"),
+]
+
+def render(index, item):
+    name, a, b, c, d = item
+    shapes = []
+    if index % 4 == 0:
+        for k in range(10):
+            shapes.append(f'<path d="M {450+k*95} 0 L {1750+k*65} 1080 L {450+k*95} 2160" />')
+        shapes.append(f'<circle cx="2700" cy="1000" r="620" stroke="{d}" stroke-width="5" fill="url(#orb)"/>')
+        shapes.append(f'<circle cx="2700" cy="1000" r="420" stroke="{c}" stroke-width="4" fill="none"/>')
+    elif index % 4 == 1:
+        for k in range(13):
+            shapes.append(f'<path d="M {-200+k*150} {150+k*75} C {800+k*70} {-120+k*100}, {2100-k*30} {2200-k*70}, 4100 {750+k*70}"/>')
+        shapes.append(f'<circle cx="2750" cy="820" r="700" fill="url(#orb)" stroke="{d}" stroke-width="4"/>')
+    elif index % 4 == 2:
+        for k in range(15):
+            shapes.append(f'<path d="M {-100+k*110} 2160 Q {950+k*80} {1200-k*30} {1900+k*90} 2160"/>')
+        shapes.append(f'<path d="M0 1650 Q850 1050 1700 1600 T3400 1450 T4200 1600 V2160 H0Z" fill="{c}" opacity=".25"/>')
+        shapes.append(f'<path d="M0 1880 Q900 1300 1800 1820 T3600 1700 T4200 1850 V2160 H0Z" fill="{d}" opacity=".28"/>')
+    else:
+        for k in range(9):
+            shapes.append(f'<path d="M {1500+k*80} 100 L {2400+k*100} {500+k*45} L {1700+k*90} {1050+k*50} L {2800+k*80} {1900-k*35}"/>')
+        shapes.append(f'<g transform="translate(2700 1080)" stroke="{d}" stroke-width="5" fill="none">'+''.join(f'<circle r="{180+k*105}"/>' for k in range(7))+'</g>')
+    stars = ''.join(f'<circle cx="{(i*673+97)%3840}" cy="{(i*379+211)%2160}" r="{4 if i%4==0 else 2}"/>' for i in range(90))
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{a}"/><stop offset=".52" stop-color="{b}"/><stop offset="1" stop-color="{a}"/></linearGradient><radialGradient id="orb"><stop stop-color="{d}" stop-opacity=".85"/><stop offset=".6" stop-color="{c}" stop-opacity=".3"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient><filter id="soft"><feGaussianBlur stdDeviation="80"/></filter></defs>
+<rect width="3840" height="2160" fill="url(#bg)"/><ellipse cx="2750" cy="900" rx="1050" ry="850" fill="url(#orb)" filter="url(#soft)"/>
+<g fill="none" stroke="{c}" stroke-opacity=".28" stroke-width="5">{''.join(shapes)}</g><g fill="#fff" opacity=".25">{stars}</g>
+<text x="180" y="1980" fill="#fff" opacity=".28" font-family="sans-serif" font-size="42" letter-spacing="12">ARCHIST 9 / {name.upper()}</text></svg>'''
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", default="/usr/share/backgrounds/archist/collection")
+    args = parser.parse_args()
+    output = Path(args.output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    for number, item in enumerate(PALETTES, 1):
+        (output / f"archist-{number:02d}.svg").write_text(render(number-1, item), encoding="utf-8")
+    print(f"Generated {len(PALETTES)} ARCHIST 4K wallpapers in {output}")
+
+if __name__ == "__main__":
+    main()
