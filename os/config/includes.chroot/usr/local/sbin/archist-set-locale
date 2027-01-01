@@ -1,0 +1,15 @@
+#!/bin/sh
+# Privileged locale activation; accepts only entries shipped by glibc.
+set -eu
+locale_name=${1:-}
+case "$locale_name" in *[!A-Za-z0-9_.@-]*|'') echo "Invalid locale" >&2; exit 2;; esac
+supported=/usr/share/i18n/SUPPORTED
+grep -Fqx "$locale_name UTF-8" "$supported" || grep -Fqx "$locale_name" "$supported" || {
+    echo "Locale is not in the system-supported locale database: $locale_name" >&2
+    exit 2
+}
+if ! grep -Eq "^[[:space:]]*$locale_name[[:space:]]+UTF-8" /etc/locale.gen 2>/dev/null; then
+    printf '%s UTF-8\n' "$locale_name" >> /etc/locale.gen
+fi
+locale-gen "$locale_name"
+update-locale "LANG=$locale_name"
