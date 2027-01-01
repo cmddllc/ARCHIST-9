@@ -14,7 +14,7 @@ class MultilingualSupportTests(unittest.TestCase):
         packages = PACKAGE_LIST.read_text(encoding="utf-8")
         for package in ("locales", "keyboard-configuration", "ibus", "ibus-m17n",
                         "fonts-noto-core", "fonts-noto-extra", "fonts-noto-cjk",
-                        "plasma-workspace-l10n"):
+                        "plasma-workspace-data"):
             self.assertIn(package, packages)
 
     def test_english_us_is_the_default_locale(self):
