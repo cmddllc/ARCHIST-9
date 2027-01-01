@@ -1,0 +1,5 @@
+#!/bin/sh
+# Generate the complete ARCHIST wallpaper collection inside the live image.
+set -eu
+install -d -m 0755 /usr/share/backgrounds/archist/collection
+/usr/local/bin/archist-generate-wallpapers
