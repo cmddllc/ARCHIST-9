@@ -7,11 +7,11 @@ panel.alignment = "left"
 panel.floating = false
 
 // ARCHIST-branded Start button at the far left.
-// Use the installed SVG directly. This bypasses icon-theme lookup, which can
-// silently fall back to the Debian/KDE default when the theme cache is stale.
+// Kickoff resolves icon names through the active icon theme. The build hook
+// installs archist-logo.svg into hicolor so this never falls back to Debian.
 var start = panel.addWidget("org.kde.plasma.kickoff")
 start.currentConfigGroup = ["General"]
-start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")
+start.writeConfig("icon", "archist-logo")
 start.writeConfig("label", "ARCHIST")
 
 // Pinned applications and running-window buttons share one icon task manager.
