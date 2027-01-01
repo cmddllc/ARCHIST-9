@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Language & Region
+Name[en_US]=Language & Region
+Comment=Choose display language, country formats and regional settings
+Exec=archist-language-settings
+Icon=preferences-desktop-locale
+Categories=Settings;DesktopSettings;
+Terminal=false

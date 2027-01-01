@@ -1,0 +1,23 @@
+#!/bin/bash
+# ARCHIST language selector: choose from the locales supported by glibc.
+set -eu
+SUPPORTED=/usr/share/i18n/SUPPORTED
+[ -r "$SUPPORTED" ] || { kdialog --error "Language database is missing."; exit 1; }
+mapfile -t choices < <(awk '{print $1}' "$SUPPORTED" | sort -u)
+selected=$(kdialog --title "ARCHIST Language & Region" --combobox "Choose your system language / locale (default: English - United States):" "${choices[@]}" "en_US.UTF-8") || exit 0
+[ -n "$selected" ] || exit 0
+if ! pkexec /usr/local/sbin/archist-set-locale "$selected"; then
+    kdialog --error "Could not apply $selected. No changes were made."
+    exit 1
+fi
+mkdir -p "$HOME/.config"
+cat > "$HOME/.config/plasma-localerc" <<EOF
+[Formats]
+LANG=$selected
+
+[Translations]
+LANGUAGE=${selected%%.*}
+EOF
+if kdialog --yesno "Language set to $selected. Sign out and sign in again to apply it to the full desktop. Would you like to sign out now?"; then
+    qdbus org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null || loginctl terminate-user "$USER"
+fi
