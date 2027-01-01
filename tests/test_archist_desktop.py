@@ -383,7 +383,7 @@ class ArchistTaskbarBrandingTests(unittest.TestCase):
     def test_plasma_start_button_uses_archist_logo(self):
         layout = (ROOT / "os/config/includes.chroot/usr/share/plasma/shells/org.kde.plasma.desktop/contents/layout.js").read_text(encoding="utf-8")
         self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', layout)
-        self.assertIn('start.writeConfig("icon", "archist-logo")', layout)
+        self.assertIn('start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")', layout)
         self.assertNotIn("start-here-kde", layout)
         self.assertNotIn('start.writeConfig("icon", "start-here-kde")', layout)
         self.assertIn('start.writeConfig("label", "ARCHIST")', layout)
@@ -625,7 +625,7 @@ class ArchistDesktopShellIntegrationTests(unittest.TestCase):
         self.assertIn('panel.location = "bottom"', self.layout)
         self.assertIn('panel.height = 48', self.layout)
         self.assertIn('panel.addWidget("org.kde.plasma.kickoff")', self.layout)
-        self.assertIn('start.writeConfig("icon", "archist-logo")', self.layout)
+        self.assertIn('start.writeConfig("icon", "/usr/share/pixmaps/archist-logo.svg")', self.layout)
         self.assertIn('start.writeConfig("label", "ARCHIST")', self.layout)
 
     def test_archist_start_and_hub_are_pinned_before_standard_apps(self):
