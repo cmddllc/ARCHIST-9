@@ -41,14 +41,15 @@ class ArchistBootAnimationTests(unittest.TestCase):
                 info = archive.getinfo(name)
                 self.assertGreater(info.file_size, 0, name)
 
-    def test_theme_script_loads_seventy_zero_padded_frames_and_holds_last(self):
+    def test_theme_script_loops_all_seventy_zero_padded_frames(self):
         script = SCRIPT_FILE.read_text(encoding="utf-8")
         self.assertIn("for (i = 0; i < 70; i++)", script)
         self.assertIn('filename = "frame_0" + number + ".png"', script)
         self.assertIn('filename = "frame_" + number + ".png"', script)
         self.assertIn("Plymouth.SetRefreshFunction(refresh_callback)", script)
-        self.assertIn("if (refresh_ticks < 70)", script)
-        self.assertIn("frames[refresh_ticks]", script)
+        self.assertIn("Math.Int(progress / 2) % 70", script)
+        self.assertIn("frames[frame_index]", script)
+        self.assertNotIn("refresh_ticks < 70", script)
 
     def test_theme_keeps_password_and_question_callbacks(self):
         script = SCRIPT_FILE.read_text(encoding="utf-8")
@@ -61,6 +62,7 @@ class ArchistBootAnimationTests(unittest.TestCase):
         self.assertIn("assets/frames.zip", workflow)
         self.assertIn("Extract 70-frame ARCHIST boot animation", workflow)
         self.assertIn("seq -w 1 70", workflow)
+        self.assertNotIn("seq -w 1 20", workflow)
         self.assertIn("-extract /live/initrd.img /tmp/archist-initrd.img", workflow)
         self.assertIn("lsinitramfs /tmp/archist-initrd.img", workflow)
 

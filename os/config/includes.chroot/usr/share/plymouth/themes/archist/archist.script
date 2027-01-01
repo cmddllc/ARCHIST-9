@@ -34,15 +34,15 @@ animation_sprite.SetX((screen_width - frames[0].GetWidth()) / 2);
 animation_sprite.SetY((screen_height - frames[0].GetHeight()) / 2);
 animation_sprite.SetZ(10);
 
-# Play all 70 frames once, then hold frame 70 until Plymouth exits.
-refresh_ticks = 0;
+# Loop all 70 frames continuously while Plymouth is visible.
+# Plymouth refreshes up to 50 times per second; advancing every 2
+# refreshes gives approximately 25 frames per second.
+progress = 0;
 fun refresh_callback ()
 {
-    if (refresh_ticks < 70)
-    {
-        animation_sprite.SetImage(frames[refresh_ticks]);
-        refresh_ticks++;
-    }
+    frame_index = Math.Int(progress / 2) % 70;
+    animation_sprite.SetImage(frames[frame_index]);
+    progress++;
 }
 Plymouth.SetRefreshFunction(refresh_callback);
 

@@ -58,7 +58,7 @@ jobs:
                        if n.lower().endswith(".png") and not n.endswith("/")]
               def natural_key(name):
                   return [int(part) if part.isdigit() else part.lower()
-                          for part in re.split(r"(\\d+)", pathlib.PurePosixPath(name).name)]
+                          for part in re.split(r"(\d+)", pathlib.PurePosixPath(name).name)]
               names.sort(key=natural_key)
               if len(names) != 70:
                   raise SystemExit(f"Expected exactly 70 PNG frames in {archive_path}, found {len(names)}")
@@ -181,7 +181,7 @@ jobs:
           require_initrd_entry 'usr/share/plymouth/themes/archist/archist.plymouth'
           require_initrd_entry 'usr/share/plymouth/themes/archist/archist.script'
           require_initrd_entry 'etc/plymouth/plymouthd.conf'
-          for frame in $(seq -w 1 20); do
+          for frame in $(seq -w 1 70); do
             require_initrd_entry "usr/share/plymouth/themes/archist/frame_${frame}.png"
           done
           echo "Plymouth script plugin, ARCHIST theme and all 70 animation frames are embedded in the live initramfs."
